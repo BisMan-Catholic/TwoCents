@@ -76,7 +76,7 @@ Get a heads-up when your spouse logs something, when a category hits 80% or goes
 Check what's left and log an expense from your wrist. On the Mac, see the whole budget in one window, sort and search every expense, and drop a CSV on the window to import it.
 
 ### 📱 Widgets and quick logging
-See what's left this month on your Home Screen (small, medium and large), in StandBy, or on the Lock Screen. Add a **Category** widget for Groceries or Gas, or the **Quick Log** widget to log straight into a category. Tap "+" on a widget, or add the **Log Expense** control to Control Center or the Action button, to jump straight to Add Expense.
+See what's left this month on your Home Screen (small, medium, large, and on iOS 27 the tall extra-large size that fills a Home Screen page), in StandBy, or on the Lock Screen. Add a **Category** widget for Groceries or Gas, or the **Quick Log** widget to log straight into a category. Tap "+" on a widget, or add the **Log Expense** control to Control Center or the Action button, to jump straight to Add Expense.
 
 ## Getting started
 

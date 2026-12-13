@@ -28,6 +28,7 @@ All notable changes to Two Cents are documented here.
 - **Set up from a spreadsheet**: export your budget from Numbers, Excel or Google Sheets as CSV and turn its lines into categories, bills and paychecks after a review.
 - **Reset** (Settings → Reset): start rollover over for every category, or for one in its editor, so nothing carries over from earlier months; undo the last import; forget learned store categories; forget merchant names; forget import card and cardholder names. Each asks first.
 - On the Mac, turned-on features appear in the sidebar, and Settings has Merchants, Features and Reset tabs.
+- **Tall extra-large widget** (iOS 27): Budget Left and Quick Log come in the new tall size that fills a page of the iPhone Home Screen. Budget Left shows what's left, what each of you spent, Left to Assign and up to 9 categories; Quick Log shows up to 20 category buttons with what's left in each.
 
 ## [1.3.0] - Unreleased
 

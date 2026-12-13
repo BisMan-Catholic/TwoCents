@@ -143,10 +143,18 @@ struct QuickLogWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: BudgetEntry
 
+    /// The tall extra-large size (iOS 27) has room for five rows of bigger buttons.
+    private var isTall: Bool { family == .systemExtraLargePortrait }
+
     private var categories: [CategorySummary] {
         let rows = entry.summary?.categories.filter { $0.name != "Uncategorized" } ?? []
+        let count = switch family {
+        case .systemSmall: 4
+        case .systemExtraLargePortrait: 20
+        default: 8
+        }
         // Busiest categories first.
-        return Array(rows.sorted { $0.spentCents > $1.spentCents }.prefix(family == .systemSmall ? 4 : 8))
+        return Array(rows.sorted { $0.spentCents > $1.spentCents }.prefix(count))
     }
 
     var body: some View {
@@ -161,16 +169,24 @@ struct QuickLogWidgetView: View {
                 .foregroundStyle(.tint)
                 .accessibilityLabel("Log expense")
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: family == .systemSmall ? 2 : 4),
-                      spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: isTall ? 8 : 6), count: family == .systemSmall ? 2 : 4),
+                      spacing: isTall ? 8 : 6) {
                 ForEach(categories) { row in
                     Link(destination: URL(string: "twocents://add?category=\(row.id.uuidString)")!) {
                         VStack(spacing: 2) {
-                            Text(row.emoji).font(.title3)
+                            Text(row.emoji).font(isTall ? .title2 : .title3)
                             Text(row.name).font(.caption2).lineLimit(1)
+                            if isTall && row.availableCents > 0 {
+                                // What's left, so you can see it before you log.
+                                Text(Money.format(row.remainingCents, showCents: false))
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(row.isOver ? .red : .secondary)
+                                    .lineLimit(1)
+                            }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(.fill.secondary, in: RoundedRectangle(cornerRadius: 10))
+                        .padding(.horizontal, 2)
+                        .frame(maxWidth: .infinity, minHeight: isTall ? 76 : 44)
+                        .background(.fill.secondary, in: RoundedRectangle(cornerRadius: isTall ? 14 : 10))
                     }
                     .accessibilityLabel("Log \(row.name) expense")
                 }
@@ -188,6 +204,12 @@ struct QuickLogWidget: Widget {
         }
         .configurationDisplayName("Quick Log")
         .description("Tap a category to log an expense in it.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemExtraLargePortrait])
     }
+}
+
+#Preview("Quick Log, tall", as: .systemExtraLargePortrait) {
+    QuickLogWidget()
+} timeline: {
+    BudgetEntry(date: .now, summary: .gallerySample(for: .systemExtraLargePortrait))
 }
