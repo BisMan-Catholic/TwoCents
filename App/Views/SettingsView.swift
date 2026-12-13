@@ -11,6 +11,9 @@ struct SettingsView: View {
     @State private var removingPerson: SharePerson?
     @State private var isSharing = false
     @State private var errorMessage: String?
+    #if DEBUG
+    @State private var schemaStatus: String?
+    #endif
     @State private var confirmingRemoval = false
 
     private var persistence: PersistenceController { .shared }
@@ -86,13 +89,30 @@ struct SettingsView: View {
                 }
 
                 #if DEBUG
-                Section("Developer") {
+                Section {
                     Button("Initialize CloudKit Schema") {
+                        schemaStatus = "Working… keep Two Cents open."
                         Task {
-                            do { try await persistence.initializeCloudKitSchema() }
-                            catch { errorMessage = PersistenceController.describe(error) }
+                            do {
+                                try await persistence.initializeCloudKitSchema()
+                                schemaStatus = "Done. Deploy the schema to Production in the CloudKit Console."
+                            } catch {
+                                schemaStatus = "Failed: \(PersistenceController.describe(error))"
+                            }
                         }
                     }
+                    .disabled(schemaStatus?.hasPrefix("Working") == true)
+                    if let schemaStatus {
+                        Label(schemaStatus, systemImage: schemaStatus.hasPrefix("Done") ? "checkmark.circle.fill"
+                              : schemaStatus.hasPrefix("Failed") ? "xmark.octagon.fill" : "hourglass")
+                            .font(.footnote)
+                            .foregroundStyle(schemaStatus.hasPrefix("Done") ? Color.green
+                                             : schemaStatus.hasPrefix("Failed") ? Color.red : Color.secondary)
+                    }
+                } header: {
+                    Text("Developer")
+                } footer: {
+                    Text("Debug builds only. Creates every record type in the Development environment, including the share type, using a temporary budget.")
                 }
                 #endif
             }
