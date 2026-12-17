@@ -190,6 +190,7 @@ targets:
       - Tests/TransactionImportTests.swift
       - Tests/MigrationTests.swift
       - Tests/MerchantNamesTests.swift
+      - Tests/MonthReviewTests.swift
       - path: Tests/Fixtures
         buildPhase: resources
     settings:

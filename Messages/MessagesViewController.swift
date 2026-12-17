@@ -33,6 +33,7 @@ final class MessagesViewController: MSMessagesAppViewController {
         super.willBecomeActive(with: conversation)
         model.style = presentationStyle
         model.selected = conversation.selectedMessage.flatMap(BubblePayload.init(message:))
+        model.reviewMonth = MonthReview.month(from: conversation.selectedMessage?.url)
         model.reload()
     }
 
@@ -44,6 +45,7 @@ final class MessagesViewController: MSMessagesAppViewController {
     override func didSelect(_ message: MSMessage, conversation: MSConversation) {
         super.didSelect(message, conversation: conversation)
         model.selected = BubblePayload(message: message)
+        model.reviewMonth = MonthReview.month(from: message.url)
     }
 
     override func didResignActive(with conversation: MSConversation) {
@@ -122,13 +124,15 @@ final class MessagesModel: ObservableObject {
     @Published var selected: BubblePayload?
     @Published var household: Household?
     @Published var summary: MonthSummary?
+    /// The month of a month-end review bubble someone tapped.
+    @Published var reviewMonth: Date?
 
     func reload() {
         household = BudgetStore.currentHousehold()
         summary = household.map { BudgetStore.summary(for: $0) }
     }
 
-    func expand() { controller?.requestPresentationStyle(.expanded) }
+    func expand() { reviewMonth = nil; controller?.requestPresentationStyle(.expanded) }
     func collapse() { controller?.requestPresentationStyle(.compact) }
 
     /// Saves the expense, then puts a bubble in the message field ready to send.

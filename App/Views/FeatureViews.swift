@@ -28,7 +28,11 @@ struct FeaturesSettingsView: View {
                 ForEach(BudgetFeature.allCases) { feature in
                     Toggle(isOn: Binding(
                         get: { household.isEnabled(feature) },
-                        set: { household.setEnabled(feature, $0); try? BudgetStore.save() })) {
+                        set: {
+                            household.setEnabled(feature, $0)
+                            try? BudgetStore.save()
+                            if feature == .monthReview { MonthReviewReminder.schedule(for: household) }
+                        })) {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(feature.title)
