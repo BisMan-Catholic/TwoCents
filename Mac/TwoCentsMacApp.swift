@@ -10,6 +10,9 @@ struct TwoCentsMacApp: App {
     init() {
         AppConfig.processAuthor = "mac"
         _ = PersistenceController.shared
+        if ScreenshotMode.isActive {
+            MainActor.assumeIsolated { ScreenshotMode.seed() }
+        }
         #if DEBUG
         // scripts/setup-cloudkit-schema.sh: create the Development schema, print the result, quit.
         if SchemaSetup.isActive {
