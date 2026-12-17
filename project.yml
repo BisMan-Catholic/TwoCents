@@ -47,6 +47,13 @@ schemes:
       config: Debug
     archive:
       config: Release
+  MacScreenshots:
+    build:
+      targets:
+        TwoCentsMac: all
+        TwoCentsMacUITests: [test]
+    test:
+      targets: [TwoCentsMacUITests]
 
 targets:
   TwoCents:
@@ -277,6 +284,8 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES
+        MAC_APP_ENTITLEMENTS: Mac/TwoCentsMac.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(MAC_APP_ENTITLEMENTS)
     info:
       path: Mac/Info.plist
       properties:
@@ -304,3 +313,16 @@ targets:
         com.apple.developer.icloud-container-identifiers: [$(ICLOUD_CONTAINER_ID)]
         com.apple.security.application-groups: [$(APP_GROUP_ID)]
 
+  # Mac App Store screenshots (MacScreenshots scheme, run by the Screenshots workflow).
+  TwoCentsMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - MacUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).macuitests
+        TEST_TARGET_NAME: TwoCentsMac
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TwoCentsMac
