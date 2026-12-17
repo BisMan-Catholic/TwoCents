@@ -10,6 +10,9 @@ struct TwoCentsMacApp: App {
     init() {
         AppConfig.processAuthor = "mac"
         _ = PersistenceController.shared
+        if ScreenshotMode.isActive {
+            MainActor.assumeIsolated { ScreenshotMode.seed() }
+        }
     }
 
     var body: some Scene {
@@ -43,7 +46,6 @@ struct TwoCentsMacApp: App {
 
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Lets CloudKit push changes from the iPhones while the app is open.
         NSApplication.shared.registerForRemoteNotifications()
     }
 
