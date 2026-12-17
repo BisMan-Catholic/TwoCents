@@ -13,7 +13,11 @@ struct MessagesRootView: View {
                     Text("Open the Two Cents app to create your budget or accept your spouse's invite.")
                 }
             } else if let selected = model.selected, model.style != .compact {
-                BubbleDetailView(payload: selected, model: model)
+                if selected.kind == .purchaseCheck {
+                    PurchaseCheckDetailView(payload: selected, model: model)
+                } else {
+                    BubbleDetailView(payload: selected, model: model)
+                }
             } else if model.style == .compact {
                 CompactView(model: model)
             } else {
@@ -45,7 +49,7 @@ private struct CompactView: View {
                 }
             }
             HStack(spacing: 12) {
-                Button { model.selected = nil; model.expand() } label: {
+                Button { model.selected = nil; model.asking = false; model.expand() } label: {
                     Label("Log Expense", systemImage: "plus.circle.fill").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
@@ -55,6 +59,13 @@ private struct CompactView: View {
                 .buttonStyle(.bordered)
             }
             .controlSize(.large)
+            if model.household?.isEnabled(.purchaseCheck) == true {
+                Button { model.selected = nil; model.asking = true; model.expand() } label: {
+                    Label("Can We Buy This?", systemImage: BudgetFeature.purchaseCheck.systemImage)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
         }
         .padding()
     }
@@ -74,10 +85,19 @@ private struct QuickAddView: View {
     private var categories: [BudgetCategory] { model.household?.activeCategories ?? [] }
     private var cents: Int64? { Money.cents(from: amountText) }
     private var category: BudgetCategory? { categoryID.flatMap { id in categories.first { $0.id == id } } }
+    private var checkOn: Bool { model.household?.isEnabled(.purchaseCheck) == true }
+    /// Ask first when they opened the form to ask, or the amount is at or over the
+    /// Purchase Check amount.
+    private var suggestsAsking: Bool {
+        model.asking || (cents.map { model.household?.suggestsPurchaseCheck(forCents: $0) == true } ?? false)
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                if model.asking {
+                    Text("Can we buy this?").font(.headline)
+                }
                 TextField(Money.format(0), text: $amountText)
                     .keyboardType(.decimalPad)
                     .font(.system(size: 44, weight: .bold, design: .rounded))
@@ -107,7 +127,7 @@ private struct QuickAddView: View {
                     }
                 }
 
-                TextField("Where? (optional)", text: $merchant)
+                TextField(model.asking ? "What is it? (optional)" : "Where? (optional)", text: $merchant)
                     .textFieldStyle(.roundedBorder)
                     .onChange(of: merchant) { _, value in
                         guard !pickedByHand,
@@ -118,25 +138,139 @@ private struct QuickAddView: View {
                 TextField("Note (optional)", text: $note)
                     .textFieldStyle(.roundedBorder)
 
-                Button {
-                    guard let cents, let category else { return }
-                    do {
-                        try model.logAndShare(amountCents: cents, category: category, merchant: merchant, note: note)
-                    } catch {
-                        self.error = error.localizedDescription
+                if checkOn && suggestsAsking {
+                    Button(action: ask) {
+                        Text("Ask: Can We Buy This?").frame(maxWidth: .infinity)
                     }
-                } label: {
-                    Text("Log & Share").frame(maxWidth: .infinity)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(cents == nil || category == nil)
+                    Button(action: log) {
+                        Text("Log Without Asking").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(cents == nil || category == nil)
+                    if !model.asking, let household = model.household, household.purchaseCheckCents > 0 {
+                        Text("You ask each other first for \(Money.format(household.purchaseCheckCents, showCents: false)) or more.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Button(action: log) {
+                        Text("Log & Share").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(cents == nil || category == nil)
+                    if checkOn {
+                        Button(action: ask) {
+                            Text("Ask First").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(cents == nil || category == nil)
+                    }
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(cents == nil || category == nil)
 
                 if let error { Text(error).font(.footnote).foregroundStyle(.red) }
             }
             .padding()
         }
         .onAppear { amountFocused = true }
+    }
+
+    private func log() {
+        guard let cents, let category else { return }
+        do {
+            try model.logAndShare(amountCents: cents, category: category, merchant: merchant, note: note)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func ask() {
+        guard let cents, let category else { return }
+        do {
+            try model.askFirst(amountCents: cents, category: category, item: merchant, note: note)
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+/// Shown when someone taps a "Can we buy this?" bubble: Yes and Not now for the spouse
+/// who was asked, and Log It once it's a yes.
+private struct PurchaseCheckDetailView: View {
+    let payload: BubblePayload
+    @ObservedObject var model: MessagesModel
+    @State private var error: String?
+
+    var body: some View {
+        let current = livePayload
+        ScrollView {
+            VStack(spacing: 16) {
+                BubbleCard(payload: current, summary: model.summary)
+                    .frame(maxWidth: 360)
+                if let note = model.selectedCheck?.note {
+                    Text(note).font(.subheadline).foregroundStyle(.secondary)
+                        .frame(maxWidth: 360, alignment: .leading)
+                }
+                switch current.checkStatus {
+                case .pending:
+                    if model.selectedIsFromMe {
+                        Label("Waiting for your spouse to answer.", systemImage: "hourglass")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        HStack(spacing: 12) {
+                            Button { answer(.yes) } label: {
+                                Label("Yes", systemImage: "checkmark").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            Button { answer(.notNow) } label: {
+                                Label("Not Now", systemImage: "hand.raised").frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                        .controlSize(.large)
+                    }
+                case .yes:
+                    if model.selectedCheck?.isLogged == true {
+                        Label("Logged", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
+                    } else {
+                        Button {
+                            do { try model.logApproved() } catch { self.error = error.localizedDescription }
+                        } label: {
+                            Text("Log It").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                    }
+                case .notNow:
+                    EmptyView()
+                }
+                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                Button("Done") { model.selected = nil }
+                    .buttonStyle(.bordered)
+            }
+            .padding()
+        }
+    }
+
+    private func answer(_ status: PurchaseCheckStatus) {
+        do { try model.answer(status) } catch { self.error = error.localizedDescription }
+    }
+
+    /// The bubble's answer, or the synced one if it came in through iCloud first, with the
+    /// category's current remaining amount.
+    private var livePayload: BubblePayload {
+        var copy = payload
+        if let check = model.selectedCheck, copy.checkStatus == .pending, check.checkStatus != .pending {
+            copy.checkStatus = check.checkStatus
+            copy.answeredBy = check.answeredBy
+        }
+        if let row = model.summary?.categories.first(where: { $0.name == payload.categoryName }) {
+            copy.remainingCents = row.remainingCents
+            copy.limitCents = row.limitCents
+        }
+        return copy
     }
 }
 
@@ -234,11 +368,39 @@ struct BubbleCard: View {
                     .font(.system(size: 36, weight: .bold, design: .rounded))
                 Text("left this month").font(.subheadline).foregroundStyle(.secondary)
                 meter(remaining: payload.remainingCents, limit: payload.limitCents, label: "Budget")
+            case .purchaseCheck:
+                Text("Can we buy this?").font(.headline)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(payload.emoji).font(.largeTitle)
+                    VStack(alignment: .leading) {
+                        Text(Money.format(payload.amountCents)).font(.title.bold())
+                        Text([payload.merchant, payload.categoryName.nilIfEmpty].compactMap { $0 }.joined(separator: " · "))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                meter(remaining: payload.remainingCents, limit: payload.limitCents,
+                      label: payload.categoryName)
+                Divider().padding(.vertical, 2)
+                HStack {
+                    Image(systemName: payload.checkStatus.systemImage)
+                    Text(statusLine).font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(payload.checkStatus == .yes ? Color.green
+                                 : payload.checkStatus == .notNow ? Color.orange : Color.secondary)
             }
         }
         .padding(16)
         .frame(width: 300)
         .background(Color(.systemBackground))
+    }
+
+    private var statusLine: String {
+        switch payload.checkStatus {
+        case .pending:
+            payload.spender.isEmpty ? "Waiting for an answer" : "Asked by \(payload.spender)"
+        case .yes, .notNow:
+            [payload.checkStatus.label, payload.answeredBy.map { "from \($0)" }].compactMap { $0 }.joined(separator: " ")
+        }
     }
 
     @ViewBuilder

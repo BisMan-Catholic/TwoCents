@@ -125,6 +125,9 @@ private struct MonthBudgetList: View {
                     }
                 }
             }
+            if isThisMonth && household.isEnabled(.purchaseCheck) {
+                PurchaseChecksSection(household: household)
+            }
             IncomeSection(household: household, month: month, summary: summary)
             Section("Categories") {
                 ForEach(summary.categories) { row in

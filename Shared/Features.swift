@@ -8,6 +8,7 @@ import Foundation
 enum BudgetFeature: String, CaseIterable, Identifiable {
     case plan, paySchedule, emergencyFund, leftoverSweep, averages
     case givingRecipients, reimbursements, nonMonthlyBills, debts
+    case purchaseCheck
 
     var id: String { rawValue }
 
@@ -22,6 +23,7 @@ enum BudgetFeature: String, CaseIterable, Identifiable {
         case .reimbursements: "Reimbursements"
         case .nonMonthlyBills: "Yearly Bills and Insurance"
         case .debts: "Debt Payoff"
+        case .purchaseCheck: "Purchase Check"
         }
     }
 
@@ -36,6 +38,7 @@ enum BudgetFeature: String, CaseIterable, Identifiable {
         case .reimbursements: "Mark expenses you'll be paid back for (FSA, HSA, insurance, work) and match the money when it comes."
         case .nonMonthlyBills: "Bills due every 3, 6 or 12 months, insurance policies with renewal dates, and what to set aside each month."
         case .debts: "Loans and card balances with a payoff date, and how much sooner extra payments get you there."
+        case .purchaseCheck: "Ask your spouse \"Can we buy this?\" in Messages before a purchase over an amount you set. They answer Yes or Not now right on the bubble."
         }
     }
 
@@ -50,6 +53,7 @@ enum BudgetFeature: String, CaseIterable, Identifiable {
         case .reimbursements: "arrow.uturn.backward.circle"
         case .nonMonthlyBills: "calendar.badge.exclamationmark"
         case .debts: "creditcard.trianglebadge.exclamationmark"
+        case .purchaseCheck: "questionmark.bubble"
         }
     }
 }
