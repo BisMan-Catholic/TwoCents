@@ -5,6 +5,7 @@ All notable changes to Two Cents are documented here.
 ## [1.5.0] - Unreleased
 
 ### Added
+- **Purchase Check** (Settings → Features, off until you turn it on): ask each other "Can we buy this?" in Messages before a purchase. Set the amount that suggests asking first, or leave it empty to offer it for every purchase. The bubble shows the amount, what it is, the category and what's left in it; your spouse taps it and answers **Yes** or **Not Now**, and the bubble updates in the conversation. Questions and answers show on the Budget screen and in Settings → Purchase Checks on both phones (and in the Mac sidebar), and a yes can be logged as an expense with one tap. Purchase checks sync through iCloud, which adds a record type and a budget field to the iCloud schema.
 
 ## [1.4.0] - Unreleased
 
