@@ -10,6 +10,7 @@ enum BudgetFeature: String, CaseIterable, Identifiable {
     case givingRecipients, reimbursements, nonMonthlyBills, debts
     case purchaseCheck
     case monthReview
+    case subscriptions
 
     var id: String { rawValue }
 
@@ -26,6 +27,7 @@ enum BudgetFeature: String, CaseIterable, Identifiable {
         case .debts: "Debt Payoff"
         case .purchaseCheck: "Purchase Check"
         case .monthReview: "Month-End Review"
+        case .subscriptions: "Subscription Finder"
         }
     }
 
@@ -42,6 +44,7 @@ enum BudgetFeature: String, CaseIterable, Identifiable {
         case .debts: "Loans and card balances with a payoff date, and how much sooner extra payments get you there."
         case .purchaseCheck: "Ask your spouse \"Can we buy this?\" in Messages before a purchase over an amount you set. They answer Yes or Not now right on the bubble."
         case .monthReview: "On the 1st, a look back at last month: what went over, what was left and where the leftover went, ready to share in Messages."
+        case .subscriptions: "Spots charges that repeat every month, 3 months or year, shows what they cost a year, and tells you when a price goes up."
         }
     }
 
@@ -58,6 +61,7 @@ enum BudgetFeature: String, CaseIterable, Identifiable {
         case .debts: "creditcard.trianglebadge.exclamationmark"
         case .purchaseCheck: "questionmark.bubble"
         case .monthReview: "calendar.badge.checkmark"
+        case .subscriptions: "arrow.triangle.2.circlepath.circle"
         }
     }
 }
@@ -100,6 +104,8 @@ enum ResetTools {
     /// Merchant names stay.
     static func clearMerchantRules(in household: Household) throws {
         for rule in (household.merchantRules as? Set<MerchantRule>) ?? [] {
+            // What you decided about subscriptions isn't a learned category.
+            if SubscriptionFinder.isDecisionKey(rule.merchantKey) { continue }
             if rule.displayName?.nilIfEmpty != nil { rule.category = nil } else { BudgetStore.context.delete(rule) }
         }
         try BudgetStore.save()

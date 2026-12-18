@@ -201,6 +201,7 @@ targets:
       - Tests/MerchantNamesTests.swift
       - Tests/PurchaseCheckTests.swift
       - Tests/MonthReviewTests.swift
+      - Tests/SubscriptionFinderTests.swift
       - path: Tests/Fixtures
         buildPhase: resources
     settings:
@@ -280,6 +281,7 @@ targets:
       - App/Views/FeatureViews.swift
       - App/Views/PurchaseCheckViews.swift
       - App/Views/MerchantViews.swift
+      - App/Views/SubscriptionsView.swift
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: Resources/MacAssets.xcassets
