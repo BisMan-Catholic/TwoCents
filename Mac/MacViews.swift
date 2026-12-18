@@ -98,7 +98,7 @@ private enum MacSection: String, CaseIterable, Identifiable {
     case budget = "Budget", activity = "Activity", people = "People", income = "Income", goals = "Goals",
          reports = "Reports", bills = "Recurring Bills", categories = "Categories",
          plan = "Monthly Plan", paychecks = "Paychecks", averages = "Averages", giving = "Giving",
-         reimbursements = "Reimbursements", debts = "Debts", review = "Month Review"
+         reimbursements = "Reimbursements", debts = "Debts", purchaseChecks = "Purchase Checks", review = "Month Review"
     var id: String { rawValue }
     /// Optional sections show only when their feature is on (Settings → Features).
     var feature: BudgetFeature? {
@@ -109,6 +109,7 @@ private enum MacSection: String, CaseIterable, Identifiable {
         case .giving: .givingRecipients
         case .reimbursements: .reimbursements
         case .debts: .debts
+        case .purchaseChecks: .purchaseCheck
         case .review: .monthReview
         default: nil
         }
@@ -164,6 +165,7 @@ private struct MacMainView: View {
             case .giving: NavigationStack { GivingView(household: household) }
             case .reimbursements: NavigationStack { ReimbursementsView(household: household) }
             case .debts: NavigationStack { DebtsView(household: household) }
+            case .purchaseChecks: NavigationStack { PurchaseChecksView(household: household) }
             case .review: NavigationStack { MacMonthReviewView(household: household) }
             }
         }

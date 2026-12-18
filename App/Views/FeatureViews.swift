@@ -90,6 +90,11 @@ struct FeatureLinksSection: View {
                         Label("Debts", systemImage: BudgetFeature.debts.systemImage)
                     }
                 }
+                if on.contains(.purchaseCheck) {
+                    NavigationLink { PurchaseChecksView(household: household) } label: {
+                        Label("Purchase Checks", systemImage: BudgetFeature.purchaseCheck.systemImage)
+                    }
+                }
             }
         }
     }

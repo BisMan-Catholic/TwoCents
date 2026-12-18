@@ -557,6 +557,7 @@ struct MessagesGuideView: View {
             Text("Log an expense: it's saved to your budget and posted as a bubble showing what's left in that category.")
             Text("Share Summary: posts this month's totals to the conversation.")
             Text("Tap any bubble to see the latest numbers.")
+            Text("With Purchase Check on (Settings → Features), tap Can We Buy This? to ask your spouse before a purchase. They answer Yes or Not Now on the bubble.")
         }
         .navigationTitle("Messages")
     }

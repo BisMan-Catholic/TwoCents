@@ -27,6 +27,10 @@ final class Household: NSManagedObject, Identifiable {
     @NSManaged var enabledFeatures: String?
     /// Rollover ignores everything before this date for every category ("start over").
     @NSManaged var rolloverStartDate: Date?
+    @NSManaged var purchaseChecks: NSSet?
+    /// Purchase Check: Messages suggests asking your spouse first for purchases of this much
+    /// or more. 0 means always suggest it once the feature is on.
+    @NSManaged var purchaseCheckCents: Int64
 
     static func request() -> NSFetchRequest<Household> { NSFetchRequest(entityName: "Household") }
 
@@ -388,7 +392,7 @@ enum BudgetModel {
     /// The current model. One instance per process: loading a second copy that maps to
     /// the same classes makes Core Data warn that several entities claim the class.
     static let shared: NSManagedObjectModel = locked(make(version: currentVersion))
-    static let currentVersion = 6
+    static let currentVersion = 7
 
     /// The 1.0 model, kept so stores created by 1.0 can be migrated. It isn't mapped to
     /// the model classes, so it doesn't clash with `shared`.
@@ -401,6 +405,8 @@ enum BudgetModel {
     static let v4: NSManagedObjectModel = locked(make(version: 4))
     /// The first 1.4 model (TestFlight builds before merchant names).
     static let v5: NSManagedObjectModel = locked(make(version: 5))
+    /// The 1.4 model with merchant names.
+    static let v6: NSManagedObjectModel = locked(make(version: 6))
 
     /// A model becomes immutable once a coordinator uses it. Staged migration reads each
     /// model's version checksum, which Core Data refuses to compute for an editable model.
@@ -420,6 +426,7 @@ enum BudgetModel {
     ///   RecurringBill.intervalMonths/anchorMonth/kind/notes/renewalDate;
     ///   Goal.kind/monthsOfExpenses; GoalContribution.sweepMonth
     /// - 6 (app 1.4): MerchantRule.displayName (merchant names)
+    /// - 7 (app 1.5): PurchaseCheck; Household.purchaseCheckCents
     ///
     /// Every change must stay CloudKit-compatible (optional or defaulted attributes,
     /// optional relationships with inverses) and lightweight-migratable (add, don't
@@ -685,6 +692,32 @@ enum BudgetModel {
 
         if version >= 6 {
             rule.properties.append(attribute("displayName", .stringAttributeType))
+        }
+
+        if version >= 7 {
+            let check = entity("PurchaseCheck")
+            let hChecks = relationship("purchaseChecks", to: check, toMany: true, deleteRule: .cascadeDeleteRule)
+            let pcHousehold = relationship("household", to: household, toMany: false)
+            link(hChecks, pcHousehold)
+            check.properties = [
+                attribute("id", .UUIDAttributeType),
+                attribute("amountCents", .integer64AttributeType, default: 0),
+                attribute("item", .stringAttributeType),
+                attribute("note", .stringAttributeType),
+                attribute("categoryID", .UUIDAttributeType),
+                attribute("askedBy", .stringAttributeType),
+                attribute("askedAt", .dateAttributeType),
+                attribute("status", .stringAttributeType),
+                attribute("answeredBy", .stringAttributeType),
+                attribute("answeredAt", .dateAttributeType),
+                attribute("expenseID", .UUIDAttributeType),
+                pcHousehold,
+            ]
+            householdProps.append(contentsOf: [
+                hChecks,
+                attribute("purchaseCheckCents", .integer64AttributeType, default: 0),
+            ])
+            entities.append(check)
         }
 
         household.properties = householdProps

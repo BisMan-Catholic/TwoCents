@@ -28,6 +28,8 @@ Give each category a monthly limit, such as Groceries $800 or Gas $300. Two Cent
 ### 💬 Budget in your iMessage thread
 Open Two Cents from the app drawer in your conversation. Log an expense in a couple of taps and it posts a bubble showing the amount, the category and what's left, like *"🛒 $42.00 · Groceries · $358 left"*. You can also share a summary of the whole month. Tap any bubble to see the latest numbers.
 
+Turn on **Purchase Check** in **Settings → Features** to ask each other *"Can we buy this?"* before a bigger purchase. Set the amount that suggests asking first; your spouse answers **Yes** or **Not now** right on the bubble, the answer shows in the app on both phones, and a yes can be logged with one tap.
+
 ### ☁️ Shared through iCloud
 One of you creates the budget and sends an invite. The other taps it and you're in the same budget. Two Cents uses Apple's built-in iCloud sharing, so there's nothing to sign up for and your data stays in your own iCloud accounts.
 
@@ -67,7 +69,7 @@ Snap a photo of the receipt, split one Target run between Groceries and Househol
 Turn on rollover for a category and whatever's left carries into next month, which is good for car repairs or Christmas. Add recurring bills like the mortgage, internet or subscriptions, and they're added on their due day automatically, with a "Coming Up" list so there are no surprises.
 
 ### 🧰 Optional planning tools
-Turn on only what you want in **Settings → Features**: a monthly plan (budgeted vs. actual), paycheck schedules with third-paycheck months, an emergency-fund goal sized to your expenses, moving last month's leftover into savings, 3- and 6-month averages with suggested limits, giving by recipient with a year-end statement, reimbursements (FSA, HSA, insurance), yearly bills and insurance policies, debt payoff dates, and a month-end review on the 1st (what went over, what was left and where the leftover went) that you can share in your iMessage thread. Already budget in a spreadsheet? Export it as CSV and Two Cents sets up your categories, bills and paychecks from it. **Settings → Reset** starts rollover over, undoes the last import, and more.
+Turn on only what you want in **Settings → Features**: a monthly plan (budgeted vs. actual), paycheck schedules with third-paycheck months, an emergency-fund goal sized to your expenses, moving last month's leftover into savings, 3- and 6-month averages with suggested limits, giving by recipient with a year-end statement, reimbursements (FSA, HSA, insurance), yearly bills and insurance policies, debt payoff dates, a "Can we buy this?" purchase check in Messages, and a month-end review on the 1st (what went over, what was left and where the leftover went) that you can share in your iMessage thread. Already budget in a spreadsheet? Export it as CSV and Two Cents sets up your categories, bills and paychecks from it. **Settings → Reset** starts rollover over, undoes the last import, and more.
 
 ### 🔔 Notifications
 Get a heads-up when your spouse logs something, when a category hits 80% or goes over, and when the month wraps up.
