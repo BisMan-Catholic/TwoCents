@@ -156,6 +156,8 @@ final class MessagesModel: ObservableObject {
     @Published var asking = false
     @Published var household: Household?
     @Published var summary: MonthSummary?
+    /// The month of a month-end review bubble someone tapped.
+    @Published var reviewMonth: Date?
 
     func reload() {
         household = BudgetStore.currentHousehold()
@@ -164,10 +166,11 @@ final class MessagesModel: ObservableObject {
 
     func select(_ message: MSMessage?, in conversation: MSConversation) {
         selected = message.flatMap(BubblePayload.init(message:))
+        reviewMonth = MonthReview.month(from: message?.url)
         selectedIsFromMe = message.map { $0.senderParticipantIdentifier == conversation.localParticipantIdentifier } ?? false
     }
 
-    func expand() { controller?.requestPresentationStyle(.expanded) }
+    func expand() { reviewMonth = nil; controller?.requestPresentationStyle(.expanded) }
     func collapse() { controller?.requestPresentationStyle(.compact) }
 
     /// Saves the expense, then puts a bubble in the message field ready to send.

@@ -30,6 +30,7 @@ struct TwoCentsApp: App {
                 RecurringBills.postDue()
                 BudgetStore.refreshSnapshot()
                 BudgetNotifier.scheduleMonthSummary()
+                MonthReviewReminder.schedule(for: BudgetStore.currentHousehold())
                 AppRouter.shared.checkPendingQuickAdd()
                 BudgetShortcuts.updateAppShortcutParameters()
             }

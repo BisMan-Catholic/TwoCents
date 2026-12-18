@@ -12,6 +12,8 @@ struct MessagesRootView: View {
                 } description: {
                     Text("Open the Two Cents app to create your budget or accept your spouse's invite.")
                 }
+            } else if let month = model.reviewMonth, let household = model.household, model.style != .compact {
+                MonthReviewBubbleDetail(review: BudgetStore.monthReview(for: household, month: month), model: model)
             } else if let selected = model.selected, model.style != .compact {
                 if selected.kind == .purchaseCheck {
                     PurchaseCheckDetailView(payload: selected, model: model)
@@ -323,6 +325,22 @@ private struct BubbleDetailView: View {
             copy.overallLimitCents = summary.totalLimitCents
         }
         return copy
+    }
+}
+
+/// Shown when someone taps a month-end review bubble: the review, from the live budget.
+private struct MonthReviewBubbleDetail: View {
+    let review: MonthReview
+    @ObservedObject var model: MessagesModel
+
+    var body: some View {
+        List {
+            Section { MonthReviewCard(review: review).padding(.vertical, 4) }
+            MonthReviewSections(review: review)
+            Section {
+                Button("Log an Expense") { model.reviewMonth = nil }
+            }
+        }
     }
 }
 

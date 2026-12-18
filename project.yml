@@ -200,6 +200,7 @@ targets:
       - Tests/MigrationTests.swift
       - Tests/MerchantNamesTests.swift
       - Tests/PurchaseCheckTests.swift
+      - Tests/MonthReviewTests.swift
       - path: Tests/Fixtures
         buildPhase: resources
     settings:

@@ -98,7 +98,7 @@ private enum MacSection: String, CaseIterable, Identifiable {
     case budget = "Budget", activity = "Activity", people = "People", income = "Income", goals = "Goals",
          reports = "Reports", bills = "Recurring Bills", categories = "Categories",
          plan = "Monthly Plan", paychecks = "Paychecks", averages = "Averages", giving = "Giving",
-         reimbursements = "Reimbursements", debts = "Debts", purchaseChecks = "Purchase Checks"
+         reimbursements = "Reimbursements", debts = "Debts", purchaseChecks = "Purchase Checks", review = "Month Review"
     var id: String { rawValue }
     /// Optional sections show only when their feature is on (Settings → Features).
     var feature: BudgetFeature? {
@@ -110,6 +110,7 @@ private enum MacSection: String, CaseIterable, Identifiable {
         case .reimbursements: .reimbursements
         case .debts: .debts
         case .purchaseChecks: .purchaseCheck
+        case .review: .monthReview
         default: nil
         }
     }
@@ -165,6 +166,7 @@ private struct MacMainView: View {
             case .reimbursements: NavigationStack { ReimbursementsView(household: household) }
             case .debts: NavigationStack { DebtsView(household: household) }
             case .purchaseChecks: NavigationStack { PurchaseChecksView(household: household) }
+            case .review: NavigationStack { MacMonthReviewView(household: household) }
             }
         }
         .toolbar {
@@ -218,6 +220,41 @@ private struct MonthStepper: View {
 
     private func shift(_ months: Int) {
         month = Calendar.current.date(byAdding: .month, value: months, to: month) ?? month
+    }
+}
+
+// MARK: - Month review
+
+/// Month-End Review (Settings → Features): last month by default, any earlier month by choice.
+private struct MacMonthReviewView: View {
+    @ObservedObject var household: Household
+    @State private var month = Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
+    /// Watched so the review redraws when leftover money is moved into a goal.
+    @FetchRequest private var contributions: FetchedResults<GoalContribution>
+
+    init(household: Household) {
+        _household = ObservedObject(wrappedValue: household)
+        _contributions = FetchRequest(sortDescriptors: [],
+                                      predicate: NSPredicate(format: "household == %@", household))
+    }
+
+    var body: some View {
+        _ = contributions.count
+        let review = BudgetStore.monthReview(for: household, month: month)
+        return Form {
+            Section {
+                MonthStepper(month: $month)
+                MonthReviewCard(review: review)
+            }
+            MonthReviewSections(review: review)
+            if !review.isEmpty {
+                Section {
+                    ShareLink(item: review.shareText()) { Label("Share Review…", systemImage: "square.and.arrow.up") }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("\(review.monthName()) Review")
     }
 }
 
