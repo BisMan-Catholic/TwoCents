@@ -278,7 +278,11 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES
         MAC_APP_ENTITLEMENTS: Mac/TwoCentsMac.entitlements
-        CODE_SIGN_ENTITLEMENTS: $(MAC_APP_ENTITLEMENTS)
+        # XcodeGen sets CODE_SIGN_ENTITLEMENTS to the generated file below and replaces
+        # any value here, so the screenshot run couldn't swap in Mac/Screenshots.entitlements.
+        # This SDK-conditional setting wins over that one, and MAC_APP_ENTITLEMENTS can be
+        # set from the command line.
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": $(MAC_APP_ENTITLEMENTS)
     info:
       path: Mac/Info.plist
       properties:
