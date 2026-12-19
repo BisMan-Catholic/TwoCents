@@ -64,8 +64,11 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
                 if url.isFileURL {
                     ImportCoordinator.shared.open(url)
                 } else if url.scheme == "twocents", url.host == "add" {
-                    // The widget's "+"
+                    // A widget's "+", or a category on the Category or Quick Log widget,
+                    // which picks that category in New Expense.
                     NSApplication.shared.activate()
+                    MacRouter.shared.addCategoryID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                        .queryItems?.first { $0.name == "category" }?.value.flatMap(UUID.init(uuidString:))
                     MacRouter.shared.showAddExpense = true
                 }
             }
@@ -80,4 +83,6 @@ final class MacRouter: ObservableObject {
     static let shared = MacRouter()
     @Published var showAddExpense = false
     @Published var showFileImporter = false
+    /// Category to preselect when a widget opens New Expense for one category.
+    var addCategoryID: UUID?
 }
