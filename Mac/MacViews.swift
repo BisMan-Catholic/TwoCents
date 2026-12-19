@@ -2,6 +2,7 @@ import SwiftUI
 import CoreData
 import Charts
 import UniformTypeIdentifiers
+import AppKit
 
 // MARK: - Root
 
@@ -94,13 +95,17 @@ private struct MacWelcome: View {
 // MARK: - Main window
 
 private enum MacSection: String, CaseIterable, Identifiable {
-    case budget = "Budget", activity = "Activity", people = "People", bills = "Recurring Bills", categories = "Categories"
+    case budget = "Budget", activity = "Activity", people = "People", income = "Income", goals = "Goals",
+         reports = "Reports", bills = "Recurring Bills", categories = "Categories"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .budget: "chart.pie.fill"
         case .activity: "list.bullet.rectangle"
         case .people: "person.2.fill"
+        case .income: "banknote"
+        case .goals: "target"
+        case .reports: "chart.bar.xaxis"
         case .bills: "repeat"
         case .categories: "square.grid.2x2"
         }
@@ -132,6 +137,9 @@ private struct MacMainView: View {
             case .budget: MacBudgetView(household: household, month: $month)
             case .activity: MacActivityView(household: household)
             case .people: MacPeopleView(household: household, month: $month)
+            case .income: NavigationStack { IncomeListView(household: household, month: month) }
+            case .goals: NavigationStack { MacGoalsView(household: household) }
+            case .reports: NavigationStack { ReportsView(household: household) }
             case .bills: MacBillsView(household: household)
             case .categories: MacCategoriesView(household: household)
             }
@@ -142,7 +150,28 @@ private struct MacMainView: View {
                 Button { router.showAddExpense = true } label: { Label("New Expense", systemImage: "plus") }
             }
         }
-        .sheet(isPresented: $router.showAddExpense) { MacExpenseEditor(household: household, expense: nil) }
+        .sheet(isPresented: $router.showAddExpense, onDismiss: { router.addCategoryID = nil }) {
+            MacExpenseEditor(household: household, expense: nil, initialCategoryID: router.addCategoryID)
+        }
+    }
+}
+
+private struct MacGoalsView: View {
+    let household: Household
+    @FetchRequest private var goals: FetchedResults<Goal>
+    @FetchRequest private var contributions: FetchedResults<GoalContribution>
+
+    init(household: Household) {
+        self.household = household
+        _goals = FetchRequest(sortDescriptors: [NSSortDescriptor(key: "createdAt", ascending: true)],
+                              predicate: NSPredicate(format: "household == %@ AND isArchived == NO", household))
+        _contributions = FetchRequest(sortDescriptors: [], predicate: NSPredicate(format: "household == %@", household))
+    }
+
+    var body: some View {
+        let _ = contributions.count
+        List { GoalsSection(household: household, goals: Array(goals)) }
+            .navigationTitle("Goals")
     }
 }
 
@@ -278,7 +307,7 @@ private struct MacActivityView: View {
     @FetchRequest private var expenses: FetchedResults<Expense>
     @State private var selection = Set<Expense.ID>()
     @State private var editing: Expense?
-    @State private var search = ""
+    @State private var filter = ActivityFilter()
 
     init(household: Household) {
         self.household = household
@@ -286,14 +315,7 @@ private struct MacActivityView: View {
                                  predicate: NSPredicate(format: "household == %@", household))
     }
 
-    private var filtered: [Expense] {
-        guard !search.isEmpty else { return Array(expenses) }
-        return expenses.filter {
-            ($0.merchant ?? "").localizedCaseInsensitiveContains(search)
-                || ($0.category?.displayName ?? "").localizedCaseInsensitiveContains(search)
-                || ($0.spenderName ?? "").localizedCaseInsensitiveContains(search)
-        }
-    }
+    private var filtered: [Expense] { expenses.filter(filter.matches) }
 
     var body: some View {
         Table(filtered, selection: $selection) {
@@ -302,6 +324,14 @@ private struct MacActivityView: View {
             TableColumn("Merchant") { Text($0.title) }
             TableColumn("Category") { e in Text(e.category.map { "\($0.displayEmoji) \($0.displayName)" } ?? "—") }
             TableColumn("Who") { Text($0.spenderName ?? "") }.width(min: 70, ideal: 90)
+            TableColumn("Tags") { e in
+                HStack(spacing: 4) {
+                    if e.receiptImage != nil { Image(systemName: "doc.text.image").help("Has receipt") }
+                    if e.splitGroupID != nil { Image(systemName: "square.split.2x1").help("Split purchase") }
+                    Text(e.tagList.map { "#\($0)" }.joined(separator: " ")).foregroundStyle(.tint)
+                }
+            }
+            .width(min: 70, ideal: 120)
             TableColumn("Source") { Label($0.expenseSource.label, systemImage: $0.expenseSource.systemImage) }
                 .width(min: 80, ideal: 100)
             TableColumn("Amount") { Text(Money.format($0.amountCents)).monospacedDigit() }
@@ -319,7 +349,23 @@ private struct MacActivityView: View {
         } primaryAction: { ids in
             editing = filtered.first { ids.contains($0.id) }
         }
-        .searchable(text: $search, prompt: "Search merchant, category or person")
+        .searchable(text: $filter.text, prompt: "Merchant, note, #tag, person")
+        .toolbar {
+            Toggle(isOn: $filter.receiptsOnly) { Label("With Receipt", systemImage: "doc.text.image") }
+                .help("Show only expenses with a receipt")
+        }
+        .safeAreaInset(edge: .bottom) {
+            if filter.isActive {
+                HStack {
+                    Text("\(filtered.count) match\(filtered.count == 1 ? "" : "es")")
+                    Spacer()
+                    Text(Money.format(filtered.reduce(0) { $0 + $1.amountCents })).monospacedDigit()
+                }
+                .font(.callout.weight(.medium))
+                .padding(10)
+                .background(.bar)
+            }
+        }
         .navigationTitle("Activity")
         .sheet(item: $editing) { MacExpenseEditor(household: household, expense: $0) }
     }
@@ -484,7 +530,7 @@ private struct MacCategoriesView: View {
             Section("Monthly Budget") {
                 TextField("Overall monthly budget (optional)", text: $overall)
                     .onSubmit { try? BudgetStore.setOverallBudget(Money.cents(from: overall), for: household) }
-                Text("Categories total \(Money.format(categories.reduce(0) { $0 + $1.monthlyLimitCents }, showCents: false)). Leave the overall budget empty to use the category total.")
+                Text("Categories total \(Money.format(categoryTotal, showCents: false)). Leave the overall budget empty to use the category total.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -533,6 +579,12 @@ private struct MacCategoriesView: View {
         .onAppear { overall = household.overallBudgetCents.map { Money.plain($0) } ?? "" }
     }
 
+    /// Matches the iPhone's Categories & Limits total: % of income categories count at this month's income.
+    private var categoryTotal: Int64 {
+        let income = BudgetStore.incomeTotal(in: household, month: .now)
+        return categories.reduce(Int64(0)) { $0 + $1.limit(income: income) }
+    }
+
     private func addNamed() {
         let name = newName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
@@ -559,6 +611,10 @@ private struct MacCategoryRow: View {
             Button(action: edit) {
                 HStack(spacing: 6) {
                     Text("\(category.displayEmoji) \(category.displayName)")
+                    if category.isGiving {
+                        Image(systemName: "heart.fill").font(.caption).foregroundStyle(.pink)
+                            .accessibilityLabel("Giving")
+                    }
                     Image(systemName: "pencil").font(.caption).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -570,12 +626,19 @@ private struct MacCategoryRow: View {
             Toggle("Roll over", isOn: Binding(get: { category.rolloverEnabled },
                                               set: { category.rolloverEnabled = $0; try? BudgetStore.save() }))
                 .toggleStyle(.checkbox)
-            TextField("Limit", text: $limit)
-                .frame(width: 90).multilineTextAlignment(.trailing)
-                .onSubmit {
-                    category.monthlyLimitCents = Money.cents(from: limit) ?? 0
-                    try? BudgetStore.save()
-                }
+            if category.usesIncomePercent {
+                // Set in the editor, like the iPhone; a fixed limit typed here would be ignored.
+                Text("\(category.incomePercent.formatted())% of income")
+                    .foregroundStyle(.secondary).monospacedDigit()
+                    .frame(width: 120, alignment: .trailing)
+            } else {
+                TextField("Limit", text: $limit)
+                    .frame(width: 90).multilineTextAlignment(.trailing)
+                    .onSubmit {
+                        category.monthlyLimitCents = Money.cents(from: limit) ?? 0
+                        try? BudgetStore.save()
+                    }
+            }
         }
         .onAppear { limit = Money.plain(category.monthlyLimitCents) }
         // Keeps the field current when the editor sheet or the other phone changes the limit.
@@ -583,7 +646,8 @@ private struct MacCategoryRow: View {
     }
 }
 
-/// The Mac version of the iPhone's Edit Category sheet: emoji, name, monthly limit and rollover.
+/// The Mac version of the iPhone's Edit Category sheet: emoji, name, a fixed or % of income limit,
+/// giving and rollover.
 private struct MacCategoryEditor: View {
     let household: Household
     let category: BudgetCategory?
@@ -592,6 +656,9 @@ private struct MacCategoryEditor: View {
     @State private var emoji = ""
     @State private var limit = ""
     @State private var rollover = false
+    @State private var usePercent = false
+    @State private var percent = ""
+    @State private var giving = false
     @State private var confirmingDelete = false
 
     var body: some View {
@@ -601,7 +668,21 @@ private struct MacCategoryEditor: View {
                 .onChange(of: emoji) { _, value in if value.count > 1 { emoji = String(value.suffix(1)) } }
             Text("Press Control-Command-Space for the emoji picker.").font(.caption).foregroundStyle(.secondary)
             TextField("Name", text: $name)
-            TextField("Monthly limit", text: $limit)
+            Picker("Limit", selection: $usePercent) {
+                Text("Fixed amount").tag(false)
+                Text("% of income").tag(true)
+            }
+            .pickerStyle(.segmented)
+            if usePercent {
+                TextField("% of each month's income", text: $percent, prompt: Text("10"))
+                Text("The limit follows the income you log each month. 10% is a traditional tithe.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                TextField("Monthly limit", text: $limit)
+            }
+            Toggle("Giving (tithe, charity)", isOn: $giving)
+            Text("Spending here is added up for the year on the Reports tab, handy at tax time.")
+                .font(.caption).foregroundStyle(.secondary)
             Toggle("Roll over unspent money", isOn: $rollover)
             Text("What's left at the end of the month is added to next month's limit, and overspending comes out of it.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -622,6 +703,9 @@ private struct MacCategoryEditor: View {
             emoji = category.emoji ?? ""
             limit = Money.plain(category.monthlyLimitCents)
             rollover = category.rolloverEnabled
+            usePercent = category.usesIncomePercent
+            percent = category.usesIncomePercent ? category.incomePercent.formatted() : ""
+            giving = category.isGiving
         }
         .confirmationDialog("Delete \(category?.displayName ?? "this category")?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) {
@@ -636,15 +720,17 @@ private struct MacCategoryEditor: View {
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         let cents = Money.cents(from: limit) ?? 0
-        if let category {
-            category.name = trimmed
-            category.emoji = emoji.isEmpty ? "💵" : emoji
-            category.monthlyLimitCents = cents
-            category.rolloverEnabled = rollover
-            try? BudgetStore.save()
-        } else if let created = try? BudgetStore.addCategory(name: trimmed, emoji: emoji.isEmpty ? "💵" : emoji,
-                                                             limitCents: cents, to: household) {
-            created.rolloverEnabled = rollover
+        // Same rule as the iPhone editor: 0 means a fixed limit, and the percent stays between 0 and 100.
+        let pct = usePercent ? min(max(Double(percent.replacingOccurrences(of: ",", with: ".")) ?? 0, 0), 100) : 0
+        let target = category ?? (try? BudgetStore.addCategory(name: trimmed, emoji: emoji.isEmpty ? "💵" : emoji,
+                                                               limitCents: cents, to: household))
+        if let target {
+            target.name = trimmed
+            target.emoji = emoji.isEmpty ? "💵" : emoji
+            target.monthlyLimitCents = cents
+            target.rolloverEnabled = rollover
+            target.incomePercent = pct
+            target.isGiving = giving
             try? BudgetStore.save()
         }
         dismiss()
@@ -662,12 +748,17 @@ private struct MacCategoryEditor: View {
 struct MacExpenseEditor: View {
     let household: Household
     let expense: Expense?
+    /// Picked for a new expense, when a widget opened New Expense for one category.
+    var initialCategoryID: UUID? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
     @State private var merchant = ""
     @State private var note = ""
     @State private var date = Date.now
     @State private var categoryID: UUID?
+    @State private var tags = ""
+    @State private var receipt: Data?
+    @State private var pickingReceipt = false
 
     var body: some View {
         Form {
@@ -685,6 +776,24 @@ struct MacExpenseEditor: View {
                 }
             DatePicker("Date", selection: $date, displayedComponents: .date)
             TextField("Note", text: $note)
+            TextField("Tags", text: $tags, prompt: Text("vacation, christmas"))
+            LabeledContent("Receipt") {
+                HStack {
+                    if let receipt, let image = NSImage(data: receipt) {
+                        Image(nsImage: image).resizable().scaledToFit().frame(height: 80)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                        Button("Remove", role: .destructive) { self.receipt = nil }
+                    } else {
+                        Button("Attach…") { pickingReceipt = true }
+                    }
+                }
+            }
+            .fileImporter(isPresented: $pickingReceipt, allowedContentTypes: [.image]) { result in
+                guard case .success(let url) = result else { return }
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                if let image = NSImage(contentsOf: url) { receipt = MacReceipt.compress(image) }
+            }
             HStack {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -694,9 +803,15 @@ struct MacExpenseEditor: View {
         }
         .padding(20).frame(width: 400)
         .onAppear {
-            guard let expense else { return }
+            guard let expense else {
+                if let initialCategoryID, household.activeCategories.contains(where: { $0.id == initialCategoryID }) {
+                    categoryID = initialCategoryID
+                }
+                return
+            }
             amount = Money.plain(expense.amountCents); merchant = expense.merchant ?? ""
             note = expense.note ?? ""; date = expense.date ?? .now; categoryID = expense.category?.id
+            tags = expense.tagList.joined(separator: ", "); receipt = expense.receiptImage
         }
     }
 
@@ -704,11 +819,31 @@ struct MacExpenseEditor: View {
         guard let cents = Money.cents(from: amount) else { return }
         let category = household.activeCategories.first { $0.id == categoryID }
         if let expense {
-            try? BudgetStore.update(expense, amountCents: cents, category: category, merchant: merchant, note: note, date: date)
+            expense.receiptImage = receipt
+            try? BudgetStore.update(expense, amountCents: cents, category: category, merchant: merchant,
+                                    note: note, date: date, tags: tags)
         } else {
             _ = try? BudgetStore.addExpense(amountCents: cents, category: category, merchant: merchant,
-                                            note: note, date: date, source: .app, household: household)
+                                            note: note, date: date, source: .app, household: household,
+                                            tags: tags, receipt: receipt)
         }
         dismiss()
+    }
+}
+
+enum MacReceipt {
+    /// At most 1600 pixels on the longest side, JPEG, so receipts stay small in iCloud.
+    static func compress(_ image: NSImage) -> Data? {
+        guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        let longest = CGFloat(max(cg.width, cg.height))
+        let scale = min(1, 1600 / max(longest, 1))
+        let width = Int(CGFloat(cg.width) * scale), height = Int(CGFloat(cg.height) * scale)
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let resized = context.makeImage() else { return nil }
+        return NSBitmapImageRep(cgImage: resized).representation(using: .jpeg, properties: [.compressionFactor: 0.6])
     }
 }

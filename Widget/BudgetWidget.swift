@@ -51,8 +51,12 @@ struct BudgetWidgetView: View {
                     Text("Two Cents").font(.caption2).foregroundStyle(.secondary)
                     Text("\(Money.format(summary.totalRemainingCents, showCents: false)) left")
                         .font(.headline)
+                        .widgetAccentable()
                     ProgressView(value: summary.progress)
                 }
+            case .accessoryInline:
+                Label("\(Money.format(summary.totalRemainingCents, showCents: false)) left this month",
+                      systemImage: "dollarsign.circle")
             #endif
             case .systemMedium, .systemLarge:
                 MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)
@@ -83,6 +87,9 @@ private struct AddButton: View {
 
 private struct SmallView: View {
     let summary: MonthSummary
+    /// False in StandBy and on the Mac desktop, where the widget has no background:
+    /// the number gets bigger so it reads from across the room.
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -97,8 +104,8 @@ private struct SmallView: View {
             }
             Spacer()
             Text(Money.format(summary.totalRemainingCents, showCents: false))
-                .font(.system(.title, design: .rounded).bold())
-                .minimumScaleFactor(0.6)
+                .font(.system(showsBackground ? .title : .largeTitle, design: .rounded).bold())
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(summary.totalRemainingCents < 0 ? .red : .primary)
             Text(summary.totalRemainingCents < 0 ? "over budget" : "left")
                 .font(.caption)
@@ -159,7 +166,8 @@ struct BudgetWidget: Widget {
 
     #if os(iOS)
     private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
-                                                   .accessoryCircular, .accessoryRectangular]
+                                                   .accessoryCircular, .accessoryRectangular,
+                                                   .accessoryInline]
     #else
     // Lock Screen sizes don't exist on the Mac.
     private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
@@ -186,6 +194,8 @@ struct QuickLogControl: ControlWidget {
 struct TwoCentsWidgetBundle: WidgetBundle {
     var body: some Widget {
         BudgetWidget()
+        CategoryWidget()
+        QuickLogWidget()
         #if os(iOS)
         QuickLogControl()
         #endif
