@@ -77,6 +77,8 @@ struct CategoryWidgetView: View {
     var body: some View {
         if let row = entry.row {
             switch family {
+            #if os(iOS)
+            // Lock Screen widgets: iPhone only. Macs have none.
             case .accessoryCircular:
                 Gauge(value: row.progress) {
                     Text(row.emoji)
@@ -95,6 +97,7 @@ struct CategoryWidgetView: View {
                 }
             case .accessoryInline:
                 Text("\(row.emoji) \(Money.format(row.remainingCents, showCents: false)) left")
+            #endif
             default:
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
@@ -132,8 +135,16 @@ struct CategoryWidget: Widget {
         }
         .configurationDisplayName("Category")
         .description("What's left in one category, like Groceries or Gas.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies(Self.families)
     }
+
+    #if os(iOS)
+    private static let families: [WidgetFamily] = [.systemSmall, .accessoryCircular,
+                                                   .accessoryRectangular, .accessoryInline]
+    #else
+    // Lock Screen sizes don't exist on the Mac.
+    private static let families: [WidgetFamily] = [.systemSmall]
+    #endif
 }
 
 // MARK: - Quick log
@@ -154,12 +165,21 @@ struct QuickLogWidgetView: View {
             HStack {
                 Text("Log Expense").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
+                #if os(iOS)
                 Button(intent: OpenAddExpenseIntent()) {
                     Image(systemName: "plus.circle.fill").font(.title3)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.tint)
                 .accessibilityLabel("Log expense")
+                #else
+                // The Mac app opens New Expense from twocents://add.
+                Link(destination: URL(string: "twocents://add")!) {
+                    Image(systemName: "plus.circle.fill").font(.title3)
+                }
+                .foregroundStyle(.tint)
+                .accessibilityLabel("Log expense")
+                #endif
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: family == .systemSmall ? 2 : 4),
                       spacing: 6) {
