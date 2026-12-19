@@ -37,6 +37,7 @@ struct BudgetWidgetView: View {
     var body: some View {
         if let summary = entry.summary {
             switch family {
+            #if os(iOS)
             case .accessoryCircular:
                 Gauge(value: summary.progress) {
                     Image(systemName: "dollarsign")
@@ -56,6 +57,7 @@ struct BudgetWidgetView: View {
             case .accessoryInline:
                 Label("\(Money.format(summary.totalRemainingCents, showCents: false)) left this month",
                       systemImage: "dollarsign.circle")
+            #endif
             case .systemMedium, .systemLarge, .systemExtraLarge:
                 MediumView(summary: summary, rows: family == .systemMedium ? 3 : (family == .systemLarge ? 8 : 12))
             default:
@@ -159,12 +161,24 @@ struct BudgetWidget: Widget {
         }
         .configurationDisplayName("Budget Left")
         .description("See what's left in your shared budget this month.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
-                            .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies(Self.families)
     }
+
+    #if os(iOS)
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .systemExtraLarge,
+                                                   .accessoryCircular, .accessoryRectangular,
+                                                   .accessoryInline]
+    #else
+    // Lock Screen sizes don't exist on the Mac.
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .systemExtraLarge]
+    #endif
 }
 
+#if os(iOS)
 /// Control Center / Lock Screen / Action button control that opens Add Expense.
+/// iPhone only: Mac controls need macOS 26, and the Mac app supports macOS 15.
 struct QuickLogControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "QuickLogControl") {
@@ -176,6 +190,7 @@ struct QuickLogControl: ControlWidget {
         .description("Open Two Cents ready to log an expense.")
     }
 }
+#endif
 
 @main
 struct TwoCentsWidgetBundle: WidgetBundle {
@@ -183,7 +198,9 @@ struct TwoCentsWidgetBundle: WidgetBundle {
         BudgetWidget()
         CategoryWidget()
         QuickLogWidget()
+        #if os(iOS)
         QuickLogControl()
+        #endif
     }
 }
 

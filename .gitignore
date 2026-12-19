@@ -25,3 +25,5 @@ __pycache__/
 # fastlane
 fastlane/report.xml
 fastlane/Preview.html
+MacWidget/Info.plist
+MacWidget/*.entitlements
