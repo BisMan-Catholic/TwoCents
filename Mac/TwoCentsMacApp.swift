@@ -29,7 +29,7 @@ struct TwoCentsMacApp: App {
         }
         .defaultSize(width: 1040, height: 700)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            if phase == .active, !ScreenshotMode.isActive {
                 RecurringBills.postDue()
                 BudgetStore.refreshSnapshot()
                 BudgetNotifier.scheduleMonthSummary()
@@ -51,7 +51,27 @@ struct TwoCentsMacApp: App {
 }
 
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    private var screenshotWindow: NSWindow?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if ScreenshotMode.isActive {
+            // On headless CI macOS runners SwiftUI's WindowGroup can launch with zero
+            // visible windows. Open one explicitly if none appears.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self, NSApplication.shared.windows.filter({ $0.isVisible }).isEmpty else { return }
+                let root = MacRootView()
+                    .environment(\.managedObjectContext, PersistenceController.shared.container.viewContext)
+                    .frame(minWidth: 820, minHeight: 560)
+                let window = NSWindow(contentViewController: NSHostingController(rootView: root))
+                window.title = "Two Cents"
+                window.setContentSize(NSSize(width: 1000, height: 680))
+                window.center()
+                window.makeKeyAndOrderFront(nil)
+                NSApplication.shared.activate()
+                self.screenshotWindow = window
+            }
+            return
+        }
         // Lets CloudKit push changes from the iPhones while the app is open.
         NSApplication.shared.registerForRemoteNotifications()
     }
