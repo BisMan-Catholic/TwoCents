@@ -28,7 +28,11 @@ struct FeaturesSettingsView: View {
                 ForEach(BudgetFeature.allCases) { feature in
                     Toggle(isOn: Binding(
                         get: { household.isEnabled(feature) },
-                        set: { household.setEnabled(feature, $0); try? BudgetStore.save() })) {
+                        set: {
+                            household.setEnabled(feature, $0)
+                            try? BudgetStore.save()
+                            if feature == .monthReview { MonthReviewReminder.schedule(for: household) }
+                        })) {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(feature.title)
@@ -84,6 +88,16 @@ struct FeatureLinksSection: View {
                 if on.contains(.debts) {
                     NavigationLink { DebtsView(household: household) } label: {
                         Label("Debts", systemImage: BudgetFeature.debts.systemImage)
+                    }
+                }
+                if on.contains(.purchaseCheck) {
+                    NavigationLink { PurchaseChecksView(household: household) } label: {
+                        Label("Purchase Checks", systemImage: BudgetFeature.purchaseCheck.systemImage)
+                    }
+                }
+                if on.contains(.subscriptions) {
+                    NavigationLink { SubscriptionsView(household: household) } label: {
+                        Label("Subscriptions", systemImage: BudgetFeature.subscriptions.systemImage)
                     }
                 }
             }
