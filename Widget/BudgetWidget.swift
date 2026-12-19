@@ -1,5 +1,8 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
+
+private let addExpenseURL = URL(string: "twocents://add")!
 
 struct BudgetEntry: TimelineEntry {
     let date: Date
@@ -34,6 +37,7 @@ struct BudgetWidgetView: View {
     var body: some View {
         if let summary = entry.summary {
             switch family {
+            #if os(iOS)
             case .accessoryCircular:
                 Gauge(value: summary.progress) {
                     Image(systemName: "dollarsign")
@@ -49,6 +53,7 @@ struct BudgetWidgetView: View {
                         .font(.headline)
                     ProgressView(value: summary.progress)
                 }
+            #endif
             case .systemMedium, .systemLarge:
                 MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)
             default:
@@ -63,14 +68,33 @@ struct BudgetWidgetView: View {
     }
 }
 
+/// Tapping "+" opens Two Cents straight to the Add Expense sheet.
+private struct AddButton: View {
+    var body: some View {
+        Link(destination: addExpenseURL) {
+            Image(systemName: "plus.circle.fill")
+                .font(.title3)
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.tint)
+        }
+        .accessibilityLabel("Log expense")
+    }
+}
+
 private struct SmallView: View {
     let summary: MonthSummary
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(summary.month.formatted(.dateTime.month(.wide)))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+            // The "+" sits in this header row, so in the medium and large widgets it
+            // stays in the left column instead of covering the category list.
+            HStack(alignment: .center) {
+                Text(summary.month.formatted(.dateTime.month(.wide)))
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                AddButton()
+            }
             Spacer()
             Text(Money.format(summary.totalRemainingCents, showCents: false))
                 .font(.system(.title, design: .rounded).bold())
@@ -130,15 +154,41 @@ struct BudgetWidget: Widget {
         }
         .configurationDisplayName("Budget Left")
         .description("See what's left in your shared budget this month.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
-                            .accessoryCircular, .accessoryRectangular])
+        .supportedFamilies(Self.families)
+    }
+
+    #if os(iOS)
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .accessoryCircular, .accessoryRectangular]
+    #else
+    // Lock Screen sizes don't exist on the Mac.
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+    #endif
+}
+
+#if os(iOS)
+/// Control Center / Lock Screen / Action button control that opens Add Expense.
+/// iPhone only: Mac controls need macOS 26, and the Mac app supports macOS 15.
+struct QuickLogControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "QuickLogControl") {
+            ControlWidgetButton(action: OpenAddExpenseIntent()) {
+                Label("Log Expense", systemImage: "dollarsign.circle.fill")
+            }
+        }
+        .displayName("Log Expense")
+        .description("Open Two Cents ready to log an expense.")
     }
 }
+#endif
 
 @main
 struct TwoCentsWidgetBundle: WidgetBundle {
     var body: some Widget {
         BudgetWidget()
+        #if os(iOS)
+        QuickLogControl()
+        #endif
     }
 }
 

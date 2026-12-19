@@ -10,7 +10,7 @@ settings:
     APP_BUNDLE_ID: com.bismanautomations.twocents
     APP_GROUP_ID: group.com.bismanautomations.twocents
     ICLOUD_CONTAINER_ID: iCloud.com.bismanautomations.twocents
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
@@ -21,6 +21,8 @@ settings:
 options:
   deploymentTarget:
     iOS: "27.0"
+    macOS: "15.0"
+    watchOS: "11.0"
   createIntermediateGroups: true
 
 schemes:
@@ -33,9 +35,25 @@ schemes:
     test:
       config: Debug
       targets:
+        - TwoCentsTests
         - TwoCentsUITests
     archive:
       config: Release
+  TwoCentsMac:
+    build:
+      targets:
+        TwoCentsMac: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  MacScreenshots:
+    build:
+      targets:
+        TwoCentsMac: all
+        TwoCentsMacUITests: [test]
+    test:
+      targets: [TwoCentsMacUITests]
 
 targets:
   TwoCents:
@@ -74,8 +92,17 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~iphone: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [remote-notification]
+        UIBackgroundModes: [remote-notification, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [$(APP_BUNDLE_ID).refresh]
         CKSharingSupported: true
+        CFBundleURLTypes:
+          - CFBundleURLName: $(APP_BUNDLE_ID)
+            CFBundleURLSchemes: [twocents]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: CSV File
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.comma-separated-values-text]
+        LSSupportsOpeningDocumentsInPlace: false
         AppGroupID: $(APP_GROUP_ID)
         CloudContainerID: $(ICLOUD_CONTAINER_ID)
     entitlements:
@@ -88,6 +115,12 @@ targets:
     dependencies:
       - target: TwoCentsMessages
       - target: TwoCentsWidget
+      # Watch app, embedded in the iPhone app and installed from it
+      - target: TwoCentsWatch
+        embed: true
+        copy:
+          destination: productsDirectory
+          subpath: $(CONTENTS_FOLDER_PATH)/Watch
 
   TwoCentsMessages:
     type: app-extension.messages
@@ -131,6 +164,7 @@ targets:
       - Shared/AppConfig.swift
       - Shared/Money.swift
       - Shared/Snapshot.swift
+      - Shared/QuickLogIntent.swift
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
     settings:
@@ -153,6 +187,66 @@ targets:
       properties:
         com.apple.security.application-groups: [$(APP_GROUP_ID)]
 
+  # Mac desktop and Notification Center widgets: the same widget code as TwoCentsWidget,
+  # built for macOS and embedded in the Mac app, so macOS offers Two Cents' own Mac
+  # widgets instead of mirroring the iPhone's ("From iPhone"). Same bundle ID as the
+  # iPhone widget (one App ID for both platforms, like the app itself). MacWidget/ only
+  # holds the Info.plist and entitlements XcodeGen writes, so no other target picks them up.
+  TwoCentsMacWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Widget
+        # XcodeGen writes the iPhone widget's Info.plist and entitlements here. Copied into
+        # the Mac widget as resources, that unexpanded Info.plist fails App Store upload.
+        excludes: ["Info.plist", "*.entitlements"]
+      - Shared/AppConfig.swift
+      - Shared/Money.swift
+      - Shared/Snapshot.swift
+      - Shared/QuickLogIntent.swift
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widget
+        PRODUCT_NAME: TwoCentsWidget
+        ENABLE_HARDENED_RUNTIME: YES
+    info:
+      path: MacWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Two Cents
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP_ID)
+        CloudContainerID: $(ICLOUD_CONTAINER_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: MacWidget/TwoCentsMacWidget.entitlements
+      properties:
+        # Mac extensions must be sandboxed.
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [$(APP_GROUP_ID)]
+
+  TwoCentsTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/TransactionImportTests.swift
+      - Tests/MigrationTests.swift
+      - path: Tests/Fixtures
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        # The app's product name has a space, so spell out the host path.
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Two Cents.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Two Cents"
+        BUNDLE_LOADER: $(TEST_HOST)
+    dependencies:
+      - target: TwoCents
+
   TwoCentsUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -166,3 +260,113 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
     dependencies:
       - target: TwoCents
+
+  # ── Apple Watch ─────────────────────────────────────────────────────────────
+  TwoCentsWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - Watch
+      - Shared
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Resources/WatchAssets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).watchkitapp
+        PRODUCT_NAME: Two Cents
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Two Cents
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: $(APP_BUNDLE_ID)
+        CloudContainerID: $(ICLOUD_CONTAINER_ID)
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Watch/TwoCentsWatch.entitlements
+      properties:
+        aps-environment: development
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-identifiers: [$(ICLOUD_CONTAINER_ID)]
+
+  # ── macOS ───────────────────────────────────────────────────────────────────
+  TwoCentsMac:
+    type: application
+    platform: macOS
+    sources:
+      - Mac
+      - Shared
+      - App/ShareAcceptance.swift
+      - App/Views/ImportView.swift
+      - App/Views/MonthJumpGrid.swift
+      - App/Views/SharedSettingsViews.swift
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Resources/MacAssets.xcassets
+    settings:
+      base:
+        # Same bundle ID as the iPhone app: one App Store listing (universal purchase)
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: Two Cents
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_HARDENED_RUNTIME: YES
+        COMBINE_HIDPI_IMAGES: YES
+        MAC_APP_ENTITLEMENTS: Mac/TwoCentsMac.entitlements
+        # XcodeGen sets CODE_SIGN_ENTITLEMENTS to the generated file below and replaces
+        # any value here, so the screenshot run couldn't swap in Mac/Screenshots.entitlements.
+        # This SDK-conditional setting wins over that one, and MAC_APP_ENTITLEMENTS can be
+        # set from the command line.
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": $(MAC_APP_ENTITLEMENTS)
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleDisplayName: Two Cents
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.finance
+        ITSAppUsesNonExemptEncryption: false
+        CKSharingSupported: true
+        AppGroupID: $(APP_GROUP_ID)
+        CloudContainerID: $(ICLOUD_CONTAINER_ID)
+        # twocents://add, from the widget's "+", opens New Expense
+        CFBundleURLTypes:
+          - CFBundleURLName: $(APP_BUNDLE_ID)
+            CFBundleURLSchemes: [twocents]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: CSV File
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.comma-separated-values-text]
+    entitlements:
+      path: Mac/TwoCentsMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.files.user-selected.read-only: true
+        com.apple.developer.aps-environment: development
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.developer.icloud-container-identifiers: [$(ICLOUD_CONTAINER_ID)]
+        com.apple.security.application-groups: [$(APP_GROUP_ID)]
+    dependencies:
+      - target: TwoCentsMacWidget
+
+  # Mac App Store screenshots (MacScreenshots scheme, run by the Screenshots workflow).
+  TwoCentsMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - MacUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).macuitests
+        TEST_TARGET_NAME: TwoCentsMac
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: TwoCentsMac
