@@ -58,8 +58,8 @@ struct BudgetWidgetView: View {
                 Label("\(Money.format(summary.totalRemainingCents, showCents: false)) left this month",
                       systemImage: "dollarsign.circle")
             #endif
-            case .systemMedium, .systemLarge:
-                MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)
+            case .systemMedium, .systemLarge, .systemExtraLarge:
+                MediumView(summary: summary, rows: family == .systemMedium ? 3 : (family == .systemLarge ? 8 : 12))
             default:
                 SmallView(summary: summary)
             }
@@ -166,11 +166,13 @@ struct BudgetWidget: Widget {
 
     #if os(iOS)
     private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .systemExtraLarge,
                                                    .accessoryCircular, .accessoryRectangular,
                                                    .accessoryInline]
     #else
     // Lock Screen sizes don't exist on the Mac.
-    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .systemExtraLarge]
     #endif
 }
 

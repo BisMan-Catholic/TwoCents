@@ -1,7 +1,8 @@
 name: Screenshots
 
-# iPhone, iMessage and Mac screenshots. iOS shots from TwoCentsUITests/ScreenshotTests;
-# Mac shots from MacUITests/MacScreenshotTests (MacScreenshots scheme).
+# iPhone, iPad, iPhone Duo, iMessage, custom product page, and Mac screenshots.
+# iOS shots from TwoCentsUITests/ScreenshotTests; Mac shots from
+# MacUITests/MacScreenshotTests (MacScreenshots scheme).
 on:
   workflow_call:
     inputs:
@@ -37,22 +38,24 @@ on:
         type: boolean
         default: true
   push:
-    branches: [main]
-    paths: ["fastlane/screenshots/**", "fastlane/screenshots-mac/**"]
+    branches: ["release/**"]
 
 permissions:
   contents: read
 
 jobs:
   screenshots:
+    if: >-
+      github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.head_commit.message, '[screenshots]')
     uses: BisMan-Catholic/.github/.github/workflows/app-screenshots.yml@main
     with:
       version: ${{ inputs.version }}
       only: ${{ inputs.only }}
-      mode: ${{ inputs.mode || (github.event_name == 'push' && 'committed') || 'capture' }}
-      upload: ${{ github.event_name == 'push' || inputs.upload }}
+      mode: ${{ inputs.mode || 'capture' }}
+      upload: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) && inputs.upload }}
       ios-tests: TwoCentsUITests/ScreenshotTests
-      devices: "medium large"
+      devices: "medium large ipad duo"
       mac-scheme: MacScreenshots
       mac-build-settings: MAC_APP_ENTITLEMENTS=Mac/Screenshots.entitlements
       after-upload: |
