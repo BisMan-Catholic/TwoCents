@@ -47,9 +47,10 @@ final class PersistenceController: @unchecked Sendable {
     init(inMemory: Bool = false) {
         container = NSPersistentCloudKitContainer(name: "TwoCents", managedObjectModel: BudgetModel.shared)
 
-        // Schema setup mode works in a throwaway folder so it never touches real data.
-        let folder = SchemaSetup.isActive
-            ? FileManager.default.temporaryDirectory.appendingPathComponent("schema-setup-\(UUID().uuidString)", isDirectory: true)
+        // In-memory / schema setup modes stay in a throwaway folder so they never touch
+        // the App Group container (which ad-hoc screenshot builds don't have).
+        let folder = (inMemory || SchemaSetup.isActive)
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("twocents-\(UUID().uuidString)", isDirectory: true)
             : AppConfig.containerURL.appendingPathComponent("Stores", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
