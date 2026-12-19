@@ -150,7 +150,9 @@ private struct MacMainView: View {
                 Button { router.showAddExpense = true } label: { Label("New Expense", systemImage: "plus") }
             }
         }
-        .sheet(isPresented: $router.showAddExpense) { MacExpenseEditor(household: household, expense: nil) }
+        .sheet(isPresented: $router.showAddExpense, onDismiss: { router.addCategoryID = nil }) {
+            MacExpenseEditor(household: household, expense: nil, initialCategoryID: router.addCategoryID)
+        }
     }
 }
 
@@ -575,6 +577,8 @@ private struct MacCategoryRow: View {
 struct MacExpenseEditor: View {
     let household: Household
     let expense: Expense?
+    /// Picked for a new expense, when a widget opened New Expense for one category.
+    var initialCategoryID: UUID? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
     @State private var merchant = ""
@@ -628,7 +632,12 @@ struct MacExpenseEditor: View {
         }
         .padding(20).frame(width: 400)
         .onAppear {
-            guard let expense else { return }
+            guard let expense else {
+                if let initialCategoryID, household.activeCategories.contains(where: { $0.id == initialCategoryID }) {
+                    categoryID = initialCategoryID
+                }
+                return
+            }
             amount = Money.plain(expense.amountCents); merchant = expense.merchant ?? ""
             note = expense.note ?? ""; date = expense.date ?? .now; categoryID = expense.category?.id
             tags = expense.tagList.joined(separator: ", "); receipt = expense.receiptImage
