@@ -37,6 +37,7 @@ struct BudgetWidgetView: View {
     var body: some View {
         if let summary = entry.summary {
             switch family {
+            #if os(iOS)
             case .accessoryCircular:
                 Gauge(value: summary.progress) {
                     Image(systemName: "dollarsign")
@@ -52,6 +53,7 @@ struct BudgetWidgetView: View {
                         .font(.headline)
                     ProgressView(value: summary.progress)
                 }
+            #endif
             case .systemMedium, .systemLarge:
                 MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)
             default:
@@ -152,12 +154,21 @@ struct BudgetWidget: Widget {
         }
         .configurationDisplayName("Budget Left")
         .description("See what's left in your shared budget this month.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge,
-                            .accessoryCircular, .accessoryRectangular])
+        .supportedFamilies(Self.families)
     }
+
+    #if os(iOS)
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .accessoryCircular, .accessoryRectangular]
+    #else
+    // Lock Screen sizes don't exist on the Mac.
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+    #endif
 }
 
+#if os(iOS)
 /// Control Center / Lock Screen / Action button control that opens Add Expense.
+/// iPhone only: Mac controls need macOS 26, and the Mac app supports macOS 15.
 struct QuickLogControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "QuickLogControl") {
@@ -169,12 +180,15 @@ struct QuickLogControl: ControlWidget {
         .description("Open Two Cents ready to log an expense.")
     }
 }
+#endif
 
 @main
 struct TwoCentsWidgetBundle: WidgetBundle {
     var body: some Widget {
         BudgetWidget()
+        #if os(iOS)
         QuickLogControl()
+        #endif
     }
 }
 
