@@ -60,7 +60,15 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
     func application(_ application: NSApplication, open urls: [URL]) {
         Task { @MainActor in
-            for url in urls where url.isFileURL { ImportCoordinator.shared.open(url) }
+            for url in urls {
+                if url.isFileURL {
+                    ImportCoordinator.shared.open(url)
+                } else if url.scheme == "twocents", url.host == "add" {
+                    // The widget's "+"
+                    NSApplication.shared.activate()
+                    MacRouter.shared.showAddExpense = true
+                }
+            }
         }
     }
 

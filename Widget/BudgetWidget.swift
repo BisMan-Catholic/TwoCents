@@ -37,6 +37,7 @@ struct BudgetWidgetView: View {
     var body: some View {
         if let summary = entry.summary {
             switch family {
+            #if os(iOS)
             case .accessoryCircular:
                 Gauge(value: summary.progress) {
                     Image(systemName: "dollarsign")
@@ -56,10 +57,13 @@ struct BudgetWidgetView: View {
             case .accessoryInline:
                 Label("\(Money.format(summary.totalRemainingCents, showCents: false)) left this month",
                       systemImage: "dollarsign.circle")
+            #endif
             case .systemMedium, .systemLarge, .systemExtraLarge:
                 MediumView(summary: summary, rows: family == .systemMedium ? 3 : (family == .systemLarge ? 8 : 12))
+            #if os(iOS)
             case .systemExtraLargePortrait:
                 TallView(summary: summary)
+            #endif
             default:
                 SmallView(summary: summary)
             }
@@ -259,7 +263,7 @@ extension MonthSummary {
     /// What the widget gallery shows. The tall size gets a fuller month so the preview
     /// isn't mostly empty; everything here is made up.
     static func gallerySample(for family: WidgetFamily) -> MonthSummary {
-        guard family == .systemExtraLargePortrait else { return .sample }
+        guard family.isTallPortrait else { return .sample }
         var summary = MonthSummary.sample
         summary.categories += [
             CategorySummary(id: UUID(), name: "Household", emoji: "🧺", limitCents: 15_000, spentCents: 9_870),
@@ -282,13 +286,37 @@ struct BudgetWidget: Widget {
         }
         .configurationDisplayName("Budget Left")
         .description("See what's left in your shared budget this month.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge,
-                            .systemExtraLargePortrait,
-                            .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies(Self.families)
+    }
+
+    #if os(iOS)
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .systemExtraLarge, .systemExtraLargePortrait,
+                                                   .accessoryCircular, .accessoryRectangular,
+                                                   .accessoryInline]
+    #else
+    // Lock Screen sizes don't exist on the Mac, and the tall size needs macOS 27
+    // (the Mac app supports macOS 15).
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .systemExtraLarge]
+    #endif
+}
+
+extension WidgetFamily {
+    /// The tall extra-large size (a full Home Screen page on iPhone, iOS 27). Always false
+    /// on the Mac, whose widgets target macOS 15 and don't offer it.
+    var isTallPortrait: Bool {
+        #if os(iOS)
+        self == .systemExtraLargePortrait
+        #else
+        false
+        #endif
     }
 }
 
+#if os(iOS)
 /// Control Center / Lock Screen / Action button control that opens Add Expense.
+/// iPhone only: Mac controls need macOS 26, and the Mac app supports macOS 15.
 struct QuickLogControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "QuickLogControl") {
@@ -300,6 +328,7 @@ struct QuickLogControl: ControlWidget {
         .description("Open Two Cents ready to log an expense.")
     }
 }
+#endif
 
 @main
 struct TwoCentsWidgetBundle: WidgetBundle {
@@ -307,7 +336,9 @@ struct TwoCentsWidgetBundle: WidgetBundle {
         BudgetWidget()
         CategoryWidget()
         QuickLogWidget()
+        #if os(iOS)
         QuickLogControl()
+        #endif
     }
 }
 
@@ -317,8 +348,10 @@ struct TwoCentsWidgetBundle: WidgetBundle {
     BudgetEntry(date: .now, summary: .sample)
 }
 
+#if os(iOS)
 #Preview("Budget Left, tall", as: .systemExtraLargePortrait) {
     BudgetWidget()
 } timeline: {
     BudgetEntry(date: .now, summary: .gallerySample(for: .systemExtraLargePortrait))
 }
+#endif

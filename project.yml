@@ -190,6 +190,47 @@ targets:
       properties:
         com.apple.security.application-groups: [$(APP_GROUP_ID)]
 
+  # Mac desktop and Notification Center widgets: the same widget code as TwoCentsWidget,
+  # built for macOS and embedded in the Mac app, so macOS offers Two Cents' own Mac
+  # widgets instead of mirroring the iPhone's ("From iPhone"). Same bundle ID as the
+  # iPhone widget (one App ID for both platforms, like the app itself). MacWidget/ only
+  # holds the Info.plist and entitlements XcodeGen writes, so no other target picks them up.
+  TwoCentsMacWidget:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Widget
+        # XcodeGen writes the iPhone widget's Info.plist and entitlements here. Copied into
+        # the Mac widget as resources, that unexpanded Info.plist fails App Store upload.
+        excludes: ["Info.plist", "*.entitlements"]
+      - Shared/AppConfig.swift
+      - Shared/Money.swift
+      - Shared/Snapshot.swift
+      - Shared/QuickLogIntent.swift
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widget
+        PRODUCT_NAME: TwoCentsWidget
+        ENABLE_HARDENED_RUNTIME: YES
+    info:
+      path: MacWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Two Cents
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroupID: $(APP_GROUP_ID)
+        CloudContainerID: $(ICLOUD_CONTAINER_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: MacWidget/TwoCentsMacWidget.entitlements
+      properties:
+        # Mac extensions must be sandboxed.
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups: [$(APP_GROUP_ID)]
+
   TwoCentsTests:
     type: bundle.unit-test
     platform: iOS
@@ -288,7 +329,11 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES
         MAC_APP_ENTITLEMENTS: Mac/TwoCentsMac.entitlements
-        CODE_SIGN_ENTITLEMENTS: $(MAC_APP_ENTITLEMENTS)
+        # XcodeGen sets CODE_SIGN_ENTITLEMENTS to the generated file below and replaces
+        # any value here, so the screenshot run couldn't swap in Mac/Screenshots.entitlements.
+        # This SDK-conditional setting wins over that one, and MAC_APP_ENTITLEMENTS can be
+        # set from the command line.
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": $(MAC_APP_ENTITLEMENTS)
     info:
       path: Mac/Info.plist
       properties:
@@ -300,6 +345,10 @@ targets:
         CKSharingSupported: true
         AppGroupID: $(APP_GROUP_ID)
         CloudContainerID: $(ICLOUD_CONTAINER_ID)
+        # twocents://add, from the widget's "+", opens New Expense
+        CFBundleURLTypes:
+          - CFBundleURLName: $(APP_BUNDLE_ID)
+            CFBundleURLSchemes: [twocents]
         CFBundleDocumentTypes:
           - CFBundleTypeName: CSV File
             CFBundleTypeRole: Viewer
@@ -315,6 +364,8 @@ targets:
         com.apple.developer.icloud-services: [CloudKit]
         com.apple.developer.icloud-container-identifiers: [$(ICLOUD_CONTAINER_ID)]
         com.apple.security.application-groups: [$(APP_GROUP_ID)]
+    dependencies:
+      - target: TwoCentsMacWidget
 
   # Mac App Store screenshots (MacScreenshots scheme, run by the Screenshots workflow).
   TwoCentsMacUITests:

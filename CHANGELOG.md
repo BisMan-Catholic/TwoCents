@@ -50,7 +50,7 @@ All notable changes to Two Cents are documented here.
 - **Reports**: a year view with spending by month (and income, if you log it), totals by category with month-over-month change, and export to CSV or PDF. A new tab on iPhone, and in the Mac sidebar.
 - **Receipts, splits, notes and tags**: attach a photo of the receipt, split one purchase across several categories, and tag expenses (#vacation, #christmas).
 - **Search and filters** on Activity: search merchant, note, person or #tag, and filter by category, person, tag or receipts.
-- **More widgets**: a Category widget (Home Screen and Lock Screen), a Quick Log widget that opens Add Expense with a category already picked, an inline Lock Screen size, and a bigger number in StandBy.
+- **More widgets**: a Category widget (Home Screen and Lock Screen), a Quick Log widget that opens Add Expense with a category already picked, an inline Lock Screen size, and a bigger number in StandBy. Category and Quick Log are on the Mac desktop too.
 - **About** page in Settings: the version and build, help, what's new, report a problem (with the version filled in), rate the app, tell a friend, and the privacy policy.
 - **Apple Card import with FinanceKit** (when Apple enables it for Two Cents): read Apple Card, Apple Cash and Savings purchases straight from Wallet, with no CSV to export, and review them before they're added.
 
@@ -63,6 +63,7 @@ All notable changes to Two Cents are documented here.
 - **Notifications** when your spouse logs an expense, when a category reaches 80% or goes over, and at the end of the month. Each can be turned off in Settings.
 - **Quick logging**: a Control Center / Lock Screen / Action button control, and a "+" on the Home Screen widget, open Add Expense directly.
 - **Mac app**: the full budget in a window, with a sortable activity table, drag-and-drop CSV import and keyboard shortcuts. Universal purchase with the iPhone app.
+- **Mac widgets**: Budget Left on the Mac desktop and in Notification Center, from the Mac app itself instead of mirrored from your iPhone. Its "+" opens New Expense.
 - **Apple Watch app**: see what's left this month and log an expense from your wrist.
 
 ### Changed
