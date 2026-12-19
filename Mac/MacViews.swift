@@ -530,7 +530,7 @@ private struct MacCategoriesView: View {
             Section("Monthly Budget") {
                 TextField("Overall monthly budget (optional)", text: $overall)
                     .onSubmit { try? BudgetStore.setOverallBudget(Money.cents(from: overall), for: household) }
-                Text("Categories total \(Money.format(categories.reduce(0) { $0 + $1.monthlyLimitCents }, showCents: false)). Leave the overall budget empty to use the category total.")
+                Text("Categories total \(Money.format(categoryTotal, showCents: false)). Leave the overall budget empty to use the category total.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
@@ -579,6 +579,12 @@ private struct MacCategoriesView: View {
         .onAppear { overall = household.overallBudgetCents.map { Money.plain($0) } ?? "" }
     }
 
+    /// Matches the iPhone's Categories & Limits total: % of income categories count at this month's income.
+    private var categoryTotal: Int64 {
+        let income = BudgetStore.incomeTotal(in: household, month: .now)
+        return categories.reduce(Int64(0)) { $0 + $1.limit(income: income) }
+    }
+
     private func addNamed() {
         let name = newName.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty else { return }
@@ -605,6 +611,10 @@ private struct MacCategoryRow: View {
             Button(action: edit) {
                 HStack(spacing: 6) {
                     Text("\(category.displayEmoji) \(category.displayName)")
+                    if category.isGiving {
+                        Image(systemName: "heart.fill").font(.caption).foregroundStyle(.pink)
+                            .accessibilityLabel("Giving")
+                    }
                     Image(systemName: "pencil").font(.caption).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -616,12 +626,19 @@ private struct MacCategoryRow: View {
             Toggle("Roll over", isOn: Binding(get: { category.rolloverEnabled },
                                               set: { category.rolloverEnabled = $0; try? BudgetStore.save() }))
                 .toggleStyle(.checkbox)
-            TextField("Limit", text: $limit)
-                .frame(width: 90).multilineTextAlignment(.trailing)
-                .onSubmit {
-                    category.monthlyLimitCents = Money.cents(from: limit) ?? 0
-                    try? BudgetStore.save()
-                }
+            if category.usesIncomePercent {
+                // Set in the editor, like the iPhone; a fixed limit typed here would be ignored.
+                Text("\(category.incomePercent.formatted())% of income")
+                    .foregroundStyle(.secondary).monospacedDigit()
+                    .frame(width: 120, alignment: .trailing)
+            } else {
+                TextField("Limit", text: $limit)
+                    .frame(width: 90).multilineTextAlignment(.trailing)
+                    .onSubmit {
+                        category.monthlyLimitCents = Money.cents(from: limit) ?? 0
+                        try? BudgetStore.save()
+                    }
+            }
         }
         .onAppear { limit = Money.plain(category.monthlyLimitCents) }
         // Keeps the field current when the editor sheet or the other phone changes the limit.
@@ -629,7 +646,8 @@ private struct MacCategoryRow: View {
     }
 }
 
-/// The Mac version of the iPhone's Edit Category sheet: emoji, name, monthly limit and rollover.
+/// The Mac version of the iPhone's Edit Category sheet: emoji, name, a fixed or % of income limit,
+/// giving and rollover.
 private struct MacCategoryEditor: View {
     let household: Household
     let category: BudgetCategory?
@@ -638,6 +656,9 @@ private struct MacCategoryEditor: View {
     @State private var emoji = ""
     @State private var limit = ""
     @State private var rollover = false
+    @State private var usePercent = false
+    @State private var percent = ""
+    @State private var giving = false
     @State private var confirmingDelete = false
 
     var body: some View {
@@ -647,7 +668,21 @@ private struct MacCategoryEditor: View {
                 .onChange(of: emoji) { _, value in if value.count > 1 { emoji = String(value.suffix(1)) } }
             Text("Press Control-Command-Space for the emoji picker.").font(.caption).foregroundStyle(.secondary)
             TextField("Name", text: $name)
-            TextField("Monthly limit", text: $limit)
+            Picker("Limit", selection: $usePercent) {
+                Text("Fixed amount").tag(false)
+                Text("% of income").tag(true)
+            }
+            .pickerStyle(.segmented)
+            if usePercent {
+                TextField("% of each month's income", text: $percent, prompt: Text("10"))
+                Text("The limit follows the income you log each month. 10% is a traditional tithe.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                TextField("Monthly limit", text: $limit)
+            }
+            Toggle("Giving (tithe, charity)", isOn: $giving)
+            Text("Spending here is added up for the year on the Reports tab, handy at tax time.")
+                .font(.caption).foregroundStyle(.secondary)
             Toggle("Roll over unspent money", isOn: $rollover)
             Text("What's left at the end of the month is added to next month's limit, and overspending comes out of it.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -668,6 +703,9 @@ private struct MacCategoryEditor: View {
             emoji = category.emoji ?? ""
             limit = Money.plain(category.monthlyLimitCents)
             rollover = category.rolloverEnabled
+            usePercent = category.usesIncomePercent
+            percent = category.usesIncomePercent ? category.incomePercent.formatted() : ""
+            giving = category.isGiving
         }
         .confirmationDialog("Delete \(category?.displayName ?? "this category")?", isPresented: $confirmingDelete) {
             Button("Delete", role: .destructive) {
@@ -682,15 +720,17 @@ private struct MacCategoryEditor: View {
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         let cents = Money.cents(from: limit) ?? 0
-        if let category {
-            category.name = trimmed
-            category.emoji = emoji.isEmpty ? "💵" : emoji
-            category.monthlyLimitCents = cents
-            category.rolloverEnabled = rollover
-            try? BudgetStore.save()
-        } else if let created = try? BudgetStore.addCategory(name: trimmed, emoji: emoji.isEmpty ? "💵" : emoji,
-                                                             limitCents: cents, to: household) {
-            created.rolloverEnabled = rollover
+        // Same rule as the iPhone editor: 0 means a fixed limit, and the percent stays between 0 and 100.
+        let pct = usePercent ? min(max(Double(percent.replacingOccurrences(of: ",", with: ".")) ?? 0, 0), 100) : 0
+        let target = category ?? (try? BudgetStore.addCategory(name: trimmed, emoji: emoji.isEmpty ? "💵" : emoji,
+                                                               limitCents: cents, to: household))
+        if let target {
+            target.name = trimmed
+            target.emoji = emoji.isEmpty ? "💵" : emoji
+            target.monthlyLimitCents = cents
+            target.rolloverEnabled = rollover
+            target.incomePercent = pct
+            target.isGiving = giving
             try? BudgetStore.save()
         }
         dismiss()

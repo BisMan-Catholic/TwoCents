@@ -7,7 +7,7 @@ All notable changes to Two Cents are documented here.
 ### Added
 - **Savings goals**: save up for Christmas, a vacation or car repairs. Set a goal amount, how much to set aside each month and an optional date; add or take out money and see the history. Goals show on the Budget tab, and on the Mac in the sidebar.
 - **Income and "left to assign"**: log paychecks and see how much income hasn't been given a job yet, after category limits and goals.
-- **Giving and tithing**: mark a category as giving, and set any category's limit as a percentage of income (10% for a tithe). Reports shows the year's giving total.
+- **Giving and tithing**: mark a category as giving, and set any category's limit as a percentage of income (10% for a tithe). Reports shows the year's giving total. On the Mac, set both in the Categories editor.
 - **Reports**: a year view with spending by month (and income, if you log it), totals by category with month-over-month change, and export to CSV or PDF. A new tab on iPhone, and in the Mac sidebar.
 - **Receipts, splits, notes and tags**: attach a photo of the receipt, split one purchase across several categories, and tag expenses (#vacation, #christmas).
 - **Search and filters** on Activity: search merchant, note, person or #tag, and filter by category, person, tag or receipts.
