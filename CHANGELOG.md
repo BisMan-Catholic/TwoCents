@@ -22,7 +22,7 @@ All notable changes to Two Cents are documented here.
 - **Reports**: a year view with spending by month (and income, if you log it), totals by category with month-over-month change, and export to CSV or PDF. A new tab on iPhone, and in the Mac sidebar.
 - **Receipts, splits, notes and tags**: attach a photo of the receipt, split one purchase across several categories, and tag expenses (#vacation, #christmas).
 - **Search and filters** on Activity: search merchant, note, person or #tag, and filter by category, person, tag or receipts.
-- **More widgets**: a Category widget (Home Screen and Lock Screen), a Quick Log widget that opens Add Expense with a category already picked, an inline Lock Screen size, and a bigger number in StandBy. Category and Quick Log are on the Mac desktop too.
+- **More widgets**: a Category widget (Home Screen and Lock Screen), a Quick Log widget that opens Add Expense with a category already picked, an inline Lock Screen size, and a bigger number in StandBy. Category and Quick Log are on the Mac desktop too, and open New Expense with the category picked.
 - **About** page in Settings: the version and build, help, what's new, report a problem (with the version filled in), rate the app, tell a friend, and the privacy policy.
 - **Apple Card import with FinanceKit** (when Apple enables it for Two Cents): read Apple Card, Apple Cash and Savings purchases straight from Wallet, with no CSV to export, and review them before they're added.
 
