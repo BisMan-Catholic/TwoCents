@@ -77,6 +77,8 @@ struct CategoryWidgetView: View {
     var body: some View {
         if let row = entry.row {
             switch family {
+            #if os(iOS)
+            // Lock Screen widgets: iPhone only. Macs have none.
             case .accessoryCircular:
                 Gauge(value: row.progress) {
                     Text(row.emoji)
@@ -95,6 +97,7 @@ struct CategoryWidgetView: View {
                 }
             case .accessoryInline:
                 Text("\(row.emoji) \(Money.format(row.remainingCents, showCents: false)) left")
+            #endif
             default:
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
@@ -132,8 +135,16 @@ struct CategoryWidget: Widget {
         }
         .configurationDisplayName("Category")
         .description("What's left in one category, like Groceries or Gas.")
-        .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        .supportedFamilies(Self.families)
     }
+
+    #if os(iOS)
+    private static let families: [WidgetFamily] = [.systemSmall, .accessoryCircular,
+                                                   .accessoryRectangular, .accessoryInline]
+    #else
+    // Lock Screen sizes don't exist on the Mac.
+    private static let families: [WidgetFamily] = [.systemSmall]
+    #endif
 }
 
 // MARK: - Quick log
@@ -144,15 +155,11 @@ struct QuickLogWidgetView: View {
     let entry: BudgetEntry
 
     /// The tall extra-large size (iOS 27) has room for five rows of bigger buttons.
-    private var isTall: Bool { family == .systemExtraLargePortrait }
+    private var isTall: Bool { family.isTallPortrait }
 
     private var categories: [CategorySummary] {
         let rows = entry.summary?.categories.filter { $0.name != "Uncategorized" } ?? []
-        let count = switch family {
-        case .systemSmall: 4
-        case .systemExtraLargePortrait: 20
-        default: 8
-        }
+        let count = family == .systemSmall ? 4 : (isTall ? 20 : 8)
         // Busiest categories first.
         return Array(rows.sorted { $0.spentCents > $1.spentCents }.prefix(count))
     }
@@ -162,12 +169,21 @@ struct QuickLogWidgetView: View {
             HStack {
                 Text("Log Expense").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
+                #if os(iOS)
                 Button(intent: OpenAddExpenseIntent()) {
                     Image(systemName: "plus.circle.fill").font(.title3)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.tint)
                 .accessibilityLabel("Log expense")
+                #else
+                // The Mac app opens New Expense from twocents://add.
+                Link(destination: URL(string: "twocents://add")!) {
+                    Image(systemName: "plus.circle.fill").font(.title3)
+                }
+                .foregroundStyle(.tint)
+                .accessibilityLabel("Log expense")
+                #endif
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: isTall ? 8 : 6), count: family == .systemSmall ? 2 : 4),
                       spacing: isTall ? 8 : 6) {
@@ -204,12 +220,21 @@ struct QuickLogWidget: Widget {
         }
         .configurationDisplayName("Quick Log")
         .description("Tap a category to log an expense in it.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemExtraLargePortrait])
+        .supportedFamilies(Self.families)
     }
+
+    #if os(iOS)
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemExtraLargePortrait]
+    #else
+    // The tall size needs macOS 27; the Mac app supports macOS 15.
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium]
+    #endif
 }
 
+#if os(iOS)
 #Preview("Quick Log, tall", as: .systemExtraLargePortrait) {
     QuickLogWidget()
 } timeline: {
     BudgetEntry(date: .now, summary: .gallerySample(for: .systemExtraLargePortrait))
 }
+#endif
