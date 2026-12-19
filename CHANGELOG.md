@@ -24,6 +24,7 @@ All notable changes to Two Cents are documented here.
 - **Notifications** when your spouse logs an expense, when a category reaches 80% or goes over, and at the end of the month. Each can be turned off in Settings.
 - **Quick logging**: a Control Center / Lock Screen / Action button control, and a "+" on the Home Screen widget, open Add Expense directly.
 - **Mac app**: the full budget in a window, with a sortable activity table, drag-and-drop CSV import and keyboard shortcuts. Universal purchase with the iPhone app.
+- **Mac category editor**: in the Mac app's Categories section, click a category to rename it or change its emoji, limit or rollover. Drag to reorder, add one from the toolbar, or Control-click to move or delete it.
 - **Mac widgets**: Budget Left on the Mac desktop and in Notification Center, from the Mac app itself instead of mirrored from your iPhone. Its "+" opens New Expense.
 - **Apple Watch app**: see what's left this month and log an expense from your wrist.
 

@@ -514,6 +514,9 @@ private struct MacCategoriesView: View {
     @FetchRequest private var categories: FetchedResults<BudgetCategory>
     @State private var overall = ""
     @State private var newName = ""
+    @State private var editing: BudgetCategory?
+    @State private var adding = false
+    @State private var deleting: BudgetCategory?
 
     init(household: Household) {
         self.household = household
@@ -530,33 +533,85 @@ private struct MacCategoriesView: View {
                 Text("Categories total \(Money.format(categories.reduce(0) { $0 + $1.monthlyLimitCents }, showCents: false)). Leave the overall budget empty to use the category total.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("Categories") {
-                ForEach(categories) { category in
-                    MacCategoryRow(category: category)
+            Section {
+                ForEach(Array(categories.enumerated()), id: \.element.objectID) { index, category in
+                    MacCategoryRow(category: category) { editing = category }
+                        .contextMenu {
+                            Button("Edit…") { editing = category }
+                            Divider()
+                            Button("Move Up") { move(from: IndexSet(integer: index), to: index - 1) }
+                                .disabled(index == 0)
+                            Button("Move Down") { move(from: IndexSet(integer: index), to: index + 2) }
+                                .disabled(index == categories.count - 1)
+                            Divider()
+                            Button("Delete…", role: .destructive) { deleting = category }
+                        }
                 }
+                .onMove(perform: move)
                 HStack {
                     TextField("New category", text: $newName)
-                    Button("Add") {
-                        _ = try? BudgetStore.addCategory(name: newName, emoji: "💵", limitCents: 0, to: household)
-                        newName = ""
-                    }
-                    .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .onSubmit(addNamed)
+                    Button("Add", action: addNamed)
+                        .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
+            } header: {
+                Text("Categories")
+            } footer: {
+                Text("Click a category's name to rename it or change its emoji. Drag to reorder, or Control-click for more.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Categories")
+        .toolbar { Button { adding = true } label: { Label("Add Category", systemImage: "plus") } }
+        .sheet(item: $editing) { MacCategoryEditor(household: household, category: $0) }
+        .sheet(isPresented: $adding) { MacCategoryEditor(household: household, category: nil) }
+        .confirmationDialog("Delete \(deleting?.displayName ?? "this category")?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } }
+        )) {
+            Button("Delete", role: .destructive) {
+                if let deleting { MacCategoryEditor.delete(deleting) }
+                deleting = nil
+            }
+        } message: {
+            Text("Its expenses stay in your budget as Uncategorized. This can't be undone.")
+        }
         .onAppear { overall = household.overallBudgetCents.map { Money.plain($0) } ?? "" }
+    }
+
+    private func addNamed() {
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        _ = try? BudgetStore.addCategory(name: name, emoji: "💵", limitCents: 0, to: household)
+        newName = ""
+    }
+
+    /// Same as the iPhone's Categories & Limits list: the new order is saved as each category's sortOrder.
+    private func move(from source: IndexSet, to destination: Int) {
+        var items = Array(categories)
+        items.move(fromOffsets: source, toOffset: max(0, min(destination, items.count)))
+        for (index, item) in items.enumerated() { item.sortOrder = Int16(index) }
+        try? BudgetStore.save()
     }
 }
 
 private struct MacCategoryRow: View {
     @ObservedObject var category: BudgetCategory
+    let edit: () -> Void
     @State private var limit = ""
 
     var body: some View {
         HStack {
-            Text("\(category.displayEmoji) \(category.displayName)")
+            Button(action: edit) {
+                HStack(spacing: 6) {
+                    Text("\(category.displayEmoji) \(category.displayName)")
+                    Image(systemName: "pencil").font(.caption).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Rename or change the emoji")
+            .accessibilityLabel("Edit \(category.displayName)")
             Spacer()
             Toggle("Roll over", isOn: Binding(get: { category.rolloverEnabled },
                                               set: { category.rolloverEnabled = $0; try? BudgetStore.save() }))
@@ -569,6 +624,82 @@ private struct MacCategoryRow: View {
                 }
         }
         .onAppear { limit = Money.plain(category.monthlyLimitCents) }
+        // Keeps the field current when the editor sheet or the other phone changes the limit.
+        .onChange(of: category.monthlyLimitCents) { _, cents in limit = Money.plain(cents) }
+    }
+}
+
+/// The Mac version of the iPhone's Edit Category sheet: emoji, name, monthly limit and rollover.
+private struct MacCategoryEditor: View {
+    let household: Household
+    let category: BudgetCategory?
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var emoji = ""
+    @State private var limit = ""
+    @State private var rollover = false
+    @State private var confirmingDelete = false
+
+    var body: some View {
+        Form {
+            Text(category == nil ? "New Category" : "Edit Category").font(.headline)
+            TextField("Emoji", text: $emoji)
+                .onChange(of: emoji) { _, value in if value.count > 1 { emoji = String(value.suffix(1)) } }
+            Text("Press Control-Command-Space for the emoji picker.").font(.caption).foregroundStyle(.secondary)
+            TextField("Name", text: $name)
+            TextField("Monthly limit", text: $limit)
+            Toggle("Roll over unspent money", isOn: $rollover)
+            Text("What's left at the end of the month is added to next month's limit, and overspending comes out of it.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                if category != nil {
+                    Button("Delete…", role: .destructive) { confirmingDelete = true }
+                }
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save", action: save).keyboardShortcut(.defaultAction)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(20).frame(width: 380)
+        .onAppear {
+            guard let category else { return }
+            name = category.displayName
+            emoji = category.emoji ?? ""
+            limit = Money.plain(category.monthlyLimitCents)
+            rollover = category.rolloverEnabled
+        }
+        .confirmationDialog("Delete \(category?.displayName ?? "this category")?", isPresented: $confirmingDelete) {
+            Button("Delete", role: .destructive) {
+                if let category { Self.delete(category) }
+                dismiss()
+            }
+        } message: {
+            Text("Its expenses stay in your budget as Uncategorized. This can't be undone.")
+        }
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        let cents = Money.cents(from: limit) ?? 0
+        if let category {
+            category.name = trimmed
+            category.emoji = emoji.isEmpty ? "💵" : emoji
+            category.monthlyLimitCents = cents
+            category.rolloverEnabled = rollover
+            try? BudgetStore.save()
+        } else if let created = try? BudgetStore.addCategory(name: trimmed, emoji: emoji.isEmpty ? "💵" : emoji,
+                                                             limitCents: cents, to: household) {
+            created.rolloverEnabled = rollover
+            try? BudgetStore.save()
+        }
+        dismiss()
+    }
+
+    /// Deletes like the iPhone's swipe to delete: its expenses and bills become uncategorized and its merchant matches go.
+    static func delete(_ category: BudgetCategory) {
+        BudgetStore.context.delete(category)
+        try? BudgetStore.save()
     }
 }
 
