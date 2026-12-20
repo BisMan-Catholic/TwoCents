@@ -57,7 +57,7 @@ Get a heads-up when your spouse logs something, when a category hits 80% or goes
 Check what's left and log an expense from your wrist. On the Mac, see the whole budget in one window, sort and search every expense, and drop a CSV on the window to import it.
 
 ### 📱 Widgets and quick logging
-See what's left this month on your Home Screen (small, medium and large) or Lock Screen (circular and rectangular). Tap "+" on the widget, or add the **Log Expense** control to Control Center or the Action button, to jump straight to Add Expense.
+See what's left this month on your Home Screen (small, medium and large) or Lock Screen (circular and rectangular). On the Mac, add them to the desktop or Notification Center, from small up to extra large. Tap "+" on the widget, or add the **Log Expense** control to Control Center or the Action button, to jump straight to Add Expense.
 
 ## Getting started
 
