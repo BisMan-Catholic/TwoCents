@@ -1,0 +1,66 @@
+name: Screenshot crash debug
+
+# Temporary: runs only the custom product page screenshot test on one iPhone
+# simulator and prints the crash report into the log. Remove after use.
+on:
+  push:
+    branches: [claude/cpp-crash-debug-1797742576]
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Generate project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+      - name: Run the custom product page test
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project TwoCents.xcodeproj -scheme TwoCents \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = [d for runtime in json.load(sys.stdin)["devices"].values() for d in runtime]
+          pro = [d for d in devices if re.fullmatch(r"iPhone \d+ Pro", d["name"])]
+          print(pro[-1]["udid"] if pro else "")')
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcodebuild test-without-building -project TwoCents.xcodeproj -scheme TwoCents \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/cpp.xcresult" \
+            -only-testing:TwoCentsUITests/ScreenshotTests/testCustomProductPageScreenshots \
+            | xcbeautify --renderer github-actions || echo "::warning::The test failed"
+      - name: Print crash reports
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/cpp.xcresult" --output-path "$RUNNER_TEMP/att" || true
+          found=0
+          for f in "$RUNNER_TEMP"/att/*.ips ~/Library/Logs/DiagnosticReports/TwoCents*.ips; do
+            [ -f "$f" ] || continue
+            found=1
+            echo "::group::$f"
+            head -c 60000 "$f"
+            echo "::endgroup::"
+          done
+          [ "$found" = 1 ] || echo "No crash reports found"
+          echo "::group::Test results"
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/cpp.xcresult" || true
+          echo "::endgroup::"
+          echo "::group::Test activity log"
+          xcrun xcresulttool get test-results activities --path "$RUNNER_TEMP/cpp.xcresult" \
+            --test-id "ScreenshotTests/testCustomProductPageScreenshots()" | tail -c 60000 || true
+          echo "::endgroup::"
+      - name: Save the test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cpp-crash-debug
+          path: ${{ runner.temp }}/cpp.xcresult
+          if-no-files-found: warn
