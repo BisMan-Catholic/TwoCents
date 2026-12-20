@@ -60,6 +60,8 @@ struct BudgetWidgetView: View {
             #endif
             case .systemMedium, .systemLarge:
                 MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)
+            case .systemExtraLarge:
+                ExtraLargeView(summary: summary)
             default:
                 SmallView(summary: summary)
             }
@@ -133,19 +135,72 @@ private struct MediumView: View {
         HStack(alignment: .top, spacing: 16) {
             SmallView(summary: summary).frame(maxWidth: 120)
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(top) { row in
-                    VStack(alignment: .leading, spacing: 3) {
+                ForEach(top) { CategoryRowView(row: $0) }
+            }
+        }
+    }
+}
+
+/// One category's name, what's left and its progress bar.
+private struct CategoryRowView: View {
+    let row: CategorySummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("\(row.emoji) \(row.name)").font(.caption.weight(.medium)).lineLimit(1)
+                Spacer()
+                Text(Money.format(row.remainingCents, showCents: false))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(row.isOver ? .red : .secondary)
+            }
+            ProgressView(value: row.progress)
+                .tint(row.isOver ? .red : (row.progress > 0.85 ? .orange : .green))
+        }
+    }
+}
+
+/// The extra-large size (the Mac desktop): the month and who spent what on the left,
+/// and every category with a limit in two columns, closest to running out first.
+private struct ExtraLargeView: View {
+    let summary: MonthSummary
+
+    private var rows: [CategorySummary] {
+        Array(summary.categories
+            .filter { $0.limitCents > 0 }
+            .sorted { $0.progress > $1.progress }
+            .prefix(16))
+    }
+
+    private var spenders: [(name: String, cents: Int64)] {
+        summary.spentBySpender
+            .filter { !$0.key.isEmpty && $0.value > 0 }
+            .sorted { $0.value > $1.value }
+            .prefix(4)
+            .map { (name: $0.key, cents: $0.value) }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 12) {
+                SmallView(summary: summary).frame(height: 130)
+                if !spenders.isEmpty {
+                    Divider()
+                    Text("Who spent what").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    ForEach(spenders, id: \.name) { spender in
                         HStack {
-                            Text("\(row.emoji) \(row.name)").font(.caption.weight(.medium)).lineLimit(1)
+                            Text(spender.name).font(.caption).lineLimit(1)
                             Spacer()
-                            Text(Money.format(row.remainingCents, showCents: false))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(row.isOver ? .red : .secondary)
+                            Text(Money.format(spender.cents, showCents: false)).font(.caption.monospacedDigit())
                         }
-                        ProgressView(value: row.progress)
-                            .tint(row.isOver ? .red : (row.progress > 0.85 ? .orange : .green))
                     }
                 }
+                Spacer(minLength: 0)
+            }
+            .frame(width: 170)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible())],
+                      alignment: .leading, spacing: 10) {
+                ForEach(rows) { CategoryRowView(row: $0) }
             }
         }
     }
@@ -169,8 +224,9 @@ struct BudgetWidget: Widget {
                                                    .accessoryCircular, .accessoryRectangular,
                                                    .accessoryInline]
     #else
-    // Lock Screen sizes don't exist on the Mac.
-    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+    // Lock Screen sizes don't exist on the Mac; extra large is a desktop size.
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
+                                                   .systemExtraLarge]
     #endif
 }
 
@@ -207,3 +263,11 @@ struct TwoCentsWidgetBundle: WidgetBundle {
 } timeline: {
     BudgetEntry(date: .now, summary: .sample)
 }
+
+#if os(macOS)
+#Preview("Budget Left, extra large", as: .systemExtraLarge) {
+    BudgetWidget()
+} timeline: {
+    BudgetEntry(date: .now, summary: .sample)
+}
+#endif
