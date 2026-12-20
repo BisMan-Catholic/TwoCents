@@ -46,7 +46,7 @@ final class MacScreenshotTests: XCTestCase {
                 let groceries = app.buttons["Groceries"].firstMatch
                 if groceries.exists { groceries.click() }
             }
-            snap("05-AddExpense", after: app.sheets.firstMatch, in: app)
+            snap("04-AddExpense", after: app.sheets.firstMatch, in: app)
             let cancel = app.buttons["Cancel"].firstMatch
             if cancel.exists { cancel.click() }
         }
