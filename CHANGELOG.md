@@ -2,6 +2,13 @@
 
 All notable changes to Two Cents are documented here.
 
+## [1.5.0] - Unreleased
+
+### Added
+- **Purchase Check** (Settings → Features, off until you turn it on): ask each other "Can we buy this?" in Messages before a purchase. Set the amount that suggests asking first, or leave it empty to offer it for every purchase. The bubble shows the amount, what it is, the category and what's left in it; your spouse taps it and answers **Yes** or **Not Now**, and the bubble updates in the conversation. Questions and answers show on the Budget screen and in Settings → Purchase Checks on both phones (and in the Mac sidebar), and a yes can be logged as an expense with one tap. Purchase checks sync through iCloud, which adds a record type and a budget field to the iCloud schema.
+- **Month-End Review** (Settings → Features, off until you turn it on): at 9 AM on the 1st, Two Cents sums up last month: what's left of the budget, each category that went over and each one with money left, and where the leftover went (moved into a goal, rolled over in a rollover category, or not moved yet). A card on the Budget tab opens it until you look or tap Not Now, and with Leftover to Savings on you can move the leftover from the review. Share it into your iMessage thread as a bubble (tapping the bubble opens the review in the Two Cents iMessage app) or as text. Pick an earlier month on the Budget tab to see its review. On the Mac, it's a sidebar section. Nothing new is stored or synced, so the iCloud schema doesn't change.
+- **Subscription Finder** (Settings → Features, off until you turn it on): finds charges that repeat every month, 3 months or year at the same store for about the same amount, in what you import or log, and lists them in Settings → Subscriptions (and the Mac sidebar) with what each costs a year. Mark one as a subscription or not, or add it to Recurring Bills with one tap; a bill made this way isn't added again in a month the charge already came in. A price increase is marked on the list, and Settings → Notifications can tell you when a subscription you track goes up. Your choices sync through iCloud with no change to the iCloud schema.
+
 ## [1.4.0] - Unreleased
 
 ### Added
@@ -90,6 +97,7 @@ First release.
 - Activity feed with editing and deletion, and an editor for categories and limits
 - App icon and iMessage icon: linked wedding rings beneath a crucifix, in Marian blue and gold
 
+[1.5.0]: https://github.com/BisMan-Catholic/TwoCents/releases/tag/v1.5.0
 [1.4.0]: https://github.com/BisMan-Catholic/TwoCents/releases/tag/v1.4.0
 [1.3.0]: https://github.com/BisMan-Catholic/TwoCents/releases/tag/v1.3.0
 [1.2.0]: https://github.com/BisMan-Catholic/TwoCents/releases/tag/v1.2.0

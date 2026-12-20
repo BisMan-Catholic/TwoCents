@@ -38,6 +38,8 @@ If a store ever fails to migrate, the app deletes the local copy and downloads e
 
 **1.4 also adds model version 6** (MerchantRule.displayName, for merchant names). Version 5 shipped to TestFlight first, so it stays as its own migration stage. Initialize the CloudKit schema again from a Debug build that has version 6 and deploy it before releasing 1.4.
 
+**1.5 adds model version 7** (the PurchaseCheck record type and Household.purchaseCheckCents, for Purchase Check). Initialize the CloudKit schema from a 1.5 Debug build and deploy it to Production before releasing 1.5. If other 1.5 features change the model too, they go in the same version 7 as long as no 1.5 build has reached TestFlight testers.
+
 ## Apple Card import (FinanceKit)
 
 The Apple Card import uses FinanceKit, which needs a managed entitlement from Apple:

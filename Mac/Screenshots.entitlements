@@ -2,8 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Only for Mac screenshot tests (MAC_APP_ENTITLEMENTS in the Screenshots workflow).
-	     Ad hoc signed builds can't use push, associated domains or App Groups. -->
+	<!-- Only for the Mac screenshot tests (MAC_APP_ENTITLEMENTS in the Screenshots workflow).
+	     They run signed ad hoc, with no provisioning profile, and macOS won't launch an app
+	     like that with push, associated domains or an App Group, so this keeps just the
+	     sandbox and network access the screens need. Never used for a release. -->
 	<key>com.apple.security.app-sandbox</key><true/>
 	<key>com.apple.security.network.client</key><true/>
 </dict>

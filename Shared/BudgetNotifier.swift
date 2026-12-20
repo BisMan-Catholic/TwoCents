@@ -8,6 +8,7 @@ import UserNotifications
 enum BudgetNotifier {
     enum Kind: String, CaseIterable, Identifiable {
         case spouseLogged, categoryAlerts, monthSummary
+        case subscriptionPrices
         var id: String { rawValue }
 
         var title: String {
@@ -15,6 +16,7 @@ enum BudgetNotifier {
             case .spouseLogged: "When your spouse logs an expense"
             case .categoryAlerts: "When a category reaches 80% or goes over"
             case .monthSummary: "End-of-month reminder"
+            case .subscriptionPrices: "When a subscription's price goes up"
             }
         }
     }
@@ -99,6 +101,32 @@ enum BudgetNotifier {
                 send(id: key, title: "\(row.emoji) \(row.name) is at \(percent)%",
                      body: "\(Money.format(row.remainingCents, showCents: false)) left of \(Money.format(row.availableCents, showCents: false)) this month.")
             }
+        }
+    }
+
+    // MARK: Subscription prices
+
+    /// Tells you once when a subscription you confirmed (or made a bill) is charged more
+    /// than before. Only looks again when the budget has a different number of expenses.
+    static func checkSubscriptionPrices(now: Date = .now) {
+        guard isMainApp, isEnabled(.subscriptionPrices), let household = BudgetStore.currentHousehold(),
+              household.isEnabled(.subscriptions) else { return }
+        let request = Expense.request()
+        request.predicate = NSPredicate(format: "household == %@", household)
+        let count = (try? BudgetStore.context.count(for: request)) ?? 0
+        let signature = "\(household.id?.uuidString ?? ""):\(count):\(Calendar.current.startOfDay(for: now).timeIntervalSince1970)"
+        guard defaults.string(forKey: "subscriptions.checked") != signature else { return }
+        defaults.set(signature, forKey: "subscriptions.checked")
+
+        for found in SubscriptionFinder.subscriptions(in: household, now: now) where found.isTracked {
+            let sub = found.detected
+            guard sub.hasRecentIncrease(now: now), let increase = sub.priceIncreaseCents,
+                  let previous = sub.previousAmountCents, let changedOn = sub.priceChangedOn else { continue }
+            let key = "alerted.subscription.\(sub.merchantKey).\(Int(changedOn.timeIntervalSince1970)).\(sub.amountCents)"
+            guard !defaults.bool(forKey: key) else { continue }
+            defaults.set(true, forKey: key)
+            send(id: key, title: "\(sub.merchantName) went up to \(Money.format(sub.amountCents))",
+                 body: "It was \(Money.format(previous)) \(sub.cadence.per). That's \(Money.format(increase * sub.cadence.perYear)) more a year.")
         }
     }
 

@@ -118,12 +118,27 @@ private struct MonthBudgetList: View {
             if isThisMonth && household.isEnabled(.leftoverSweep) {
                 LeftoverSweepBanner(household: household)
             }
+            if household.isEnabled(.monthReview) {
+                if isThisMonth {
+                    MonthReviewBanner(household: household)
+                } else {
+                    Section {
+                        NavigationLink { MonthReviewView(household: household, month: month) } label: {
+                            Label("\(month.formatted(.dateTime.month(.wide))) Review",
+                                  systemImage: BudgetFeature.monthReview.systemImage)
+                        }
+                    }
+                }
+            }
             if household.isEnabled(.plan) {
                 Section {
                     NavigationLink { PlanView(household: household, month: month) } label: {
                         Label("Monthly Plan", systemImage: BudgetFeature.plan.systemImage)
                     }
                 }
+            }
+            if isThisMonth && household.isEnabled(.purchaseCheck) {
+                PurchaseChecksSection(household: household)
             }
             IncomeSection(household: household, month: month, summary: summary)
             Section("Categories") {
