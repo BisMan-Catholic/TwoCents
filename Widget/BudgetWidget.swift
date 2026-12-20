@@ -58,8 +58,10 @@ struct BudgetWidgetView: View {
                 Label("\(Money.format(summary.totalRemainingCents, showCents: false)) left this month",
                       systemImage: "dollarsign.circle")
             #endif
-            case .systemMedium, .systemLarge, .systemExtraLarge:
-                MediumView(summary: summary, rows: family == .systemMedium ? 3 : (family == .systemLarge ? 8 : 12))
+            case .systemMedium, .systemLarge:
+                MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)
+            case .systemExtraLarge:
+                ExtraLargeView(summary: summary)
             #if os(iOS)
             case .systemExtraLargePortrait:
                 TallView(summary: summary)
@@ -155,6 +157,40 @@ private struct CategoryRow: View {
     }
 }
 
+/// The extra-large size (the Mac desktop and iPad): the month and who spent what on the left,
+/// and every category with a limit in two columns, closest to running out first.
+private struct ExtraLargeView: View {
+    let summary: MonthSummary
+
+    private var spenders: [(name: String, cents: Int64)] {
+        summary.spentBySpender
+            .filter { !$0.key.isEmpty && $0.value > 0 }
+            .sorted { $0.value > $1.value }
+            .prefix(3)
+            .map { (name: $0.key, cents: $0.value) }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 10) {
+                SmallView(summary: summary).frame(height: 130)
+                ForEach(spenders, id: \.name) { spender in
+                    StatTile(title: "\(spender.name) spent", value: spender.cents)
+                }
+                if let leftToAssign = summary.leftToAssignCents {
+                    StatTile(title: "To assign", value: leftToAssign, warnIfNegative: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(width: 170)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible())],
+                      alignment: .leading, spacing: 10) {
+                ForEach(summary.closestToRunningOut(16)) { CategoryRow(row: $0) }
+            }
+        }
+    }
+}
+
 /// The tall extra-large widget, new in iOS 27 (a full Home Screen page on iPhone, 4 icons
 /// wide by 6 tall): the total up top, who spent what, then the categories at full width.
 private struct TallView: View {
@@ -226,7 +262,7 @@ private struct TallView: View {
     }
 }
 
-/// A small labeled amount, used for who spent what in the tall widget.
+/// A small labeled amount, used for who spent what in the tall and extra-large widgets.
 private struct StatTile: View {
     let title: String
     let value: Int64
@@ -296,7 +332,7 @@ struct BudgetWidget: Widget {
                                                    .accessoryInline]
     #else
     // Lock Screen sizes don't exist on the Mac, and the tall size needs macOS 27
-    // (the Mac app supports macOS 15).
+    // (the Mac app supports macOS 15). Extra large is a desktop size.
     private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
                                                    .systemExtraLarge]
     #endif
@@ -353,5 +389,13 @@ struct TwoCentsWidgetBundle: WidgetBundle {
     BudgetWidget()
 } timeline: {
     BudgetEntry(date: .now, summary: .gallerySample(for: .systemExtraLargePortrait))
+}
+#endif
+
+#if os(macOS)
+#Preview("Budget Left, extra large", as: .systemExtraLarge) {
+    BudgetWidget()
+} timeline: {
+    BudgetEntry(date: .now, summary: .sample)
 }
 #endif
