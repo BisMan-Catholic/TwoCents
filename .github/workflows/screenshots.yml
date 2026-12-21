@@ -1,0 +1,79 @@
+name: Screenshots
+
+# iPhone, iPad, iPhone Duo, iMessage, custom product page, and Mac screenshots.
+# iOS shots come from TwoCentsUITests/ScreenshotTests; Mac shots from
+# MacUITests/MacScreenshotTests (MacScreenshots scheme). Runs after each
+# TestFlight upload, by hand from the Actions tab, and on a release branch
+# when a commit's message contains [screenshots] (capture only, no upload).
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ""
+      only:
+        type: string
+        default: ""
+      # Declared so a call from TestFlight captures, even though its event is a push.
+      mode:
+        type: string
+        default: capture
+      upload:
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: App Store version to update (blank = MARKETING_VERSION in project.yml)
+        required: false
+      only:
+        description: Which platforms
+        type: choice
+        default: all
+        options: [all, iOS, macOS]
+      mode:
+        description: Capture new screenshots, or upload the committed ones
+        type: choice
+        default: capture
+        options: [capture, committed]
+      upload:
+        description: Upload to App Store Connect (untick to only capture and save them)
+        type: boolean
+        default: true
+  push:
+    branches: ["release/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    # A branch push captures only with [screenshots] in its message. A tag push
+    # is TestFlight calling this after an upload.
+    if: >-
+      github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+      || contains(github.event.head_commit.message, '[screenshots]')
+    uses: BisMan-Catholic/.github/.github/workflows/app-screenshots.yml@main
+    with:
+      version: ${{ inputs.version }}
+      only: ${{ inputs.only }}
+      mode: ${{ inputs.mode || 'capture' }}
+      upload: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/')) && inputs.upload }}
+      ios-tests: TwoCentsUITests/ScreenshotTests
+      # iPhone Duo shots go to fastlane/screenshots-duo, and "cpp-" shots to
+      # fastlane/custom-product-pages for the Custom Product Pages workflow.
+      devices: "medium large ipad duo"
+      mac-scheme: MacScreenshots
+      # Ad hoc signed, the Mac app can only launch without push, associated domains or the App Group.
+      mac-build-settings: MAC_APP_ENTITLEMENTS=Mac/Screenshots.entitlements
+      # fastlane deliver doesn't know the iMessage sizes, so this replaces the
+      # iMessage app's screenshot sets itself, after deliver's upload.
+      after-upload: |
+        if [ -z "$(find fastlane/screenshots -path '*/iMessage/*' -type f \( -name '*.jpg' -o -name '*.png' \) 2>/dev/null | head -1)" ]; then
+          echo "::warning::No iMessage screenshots to upload"; exit 0
+        fi
+        python3 -m venv "$RUNNER_TEMP/asc-venv"
+        "$RUNNER_TEMP/asc-venv/bin/pip" install --quiet pyjwt cryptography requests pillow
+        BUNDLE_ID=$(grep -E '^\s+APP_BUNDLE_ID:' project.yml | head -1 | awk '{print $2}')
+        "$RUNNER_TEMP/asc-venv/bin/python" scripts/upload_imessage_screenshots.py "$BUNDLE_ID" "$VERSION"
+    secrets: inherit

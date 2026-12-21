@@ -16,7 +16,7 @@ extension Notification.Name {
 
 final class PersistenceController: @unchecked Sendable {
     /// In screenshot mode the store is in memory, so CI simulators never touch iCloud.
-    static let shared = PersistenceController(inMemory: ScreenshotMode.isActive)
+    static let shared = PersistenceController(inMemory: ScreenshotMode.isActive || AppConfig.isRunningTests)
 
     static let preview: PersistenceController = {
         let controller = PersistenceController(inMemory: true)
@@ -47,9 +47,10 @@ final class PersistenceController: @unchecked Sendable {
     init(inMemory: Bool = false) {
         container = NSPersistentCloudKitContainer(name: "TwoCents", managedObjectModel: BudgetModel.shared)
 
-        // Schema setup mode works in a throwaway folder so it never touches real data.
-        let folder = SchemaSetup.isActive
-            ? FileManager.default.temporaryDirectory.appendingPathComponent("schema-setup-\(UUID().uuidString)", isDirectory: true)
+        // In-memory / schema setup modes stay in a throwaway folder so they never touch
+        // the App Group container (which ad-hoc screenshot builds don't have).
+        let folder = (inMemory || SchemaSetup.isActive)
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("twocents-\(UUID().uuidString)", isDirectory: true)
             : AppConfig.containerURL.appendingPathComponent("Stores", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
@@ -71,23 +72,47 @@ final class PersistenceController: @unchecked Sendable {
             sharedDescription.cloudKitContainerOptions = sharedOptions
         }
 
+        let migration = Self.stagedMigrationManager()
         for description in [privateDescription, sharedDescription] {
             description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
             description.setOption(true as NSNumber, forKey: NSPersistentStoreRemoteChangeNotificationPostOptionKey)
+            description.shouldMigrateStoreAutomatically = true
+            description.shouldInferMappingModelAutomatically = true
+            description.setOption(migration, forKey: NSPersistentStoreStagedMigrationManagerOptionKey)
         }
 
         container.persistentStoreDescriptions = [privateDescription, sharedDescription]
         let privateURL = privateDescription.url
         let sharedURL = sharedDescription.url
 
+        var failed: [NSPersistentStoreDescription] = []
         container.loadPersistentStores { description, error in
             if let error {
-                // A failure here usually means a bad entitlement or a corrupt store.
-                assertionFailure("Failed to load store \(description.url?.lastPathComponent ?? "?"): \(error)")
+                print("Store \(description.url?.lastPathComponent ?? "?") failed to load: \(error)")
+                failed.append(description)
             }
         }
 
+        // Safety net: if a store can't be opened or migrated, delete the local copy and
+        // load a fresh one. Everything is in iCloud, so CloudKit downloads it again.
         let coordinator = container.persistentStoreCoordinator
+        let retry = failed.filter { $0.type != NSInMemoryStoreType && $0.url != nil }
+        if !retry.isEmpty {
+            for description in retry {
+                try? coordinator.destroyPersistentStore(at: description.url!, type: .sqlite)
+                print("Recreating \(description.url!.lastPathComponent); its data will download from iCloud again.")
+            }
+            // Load through the container again (not the coordinator) so CloudKit mirroring
+            // is set up for the fresh stores.
+            container.persistentStoreDescriptions = retry
+            container.loadPersistentStores { description, error in
+                if let error {
+                    assertionFailure("Couldn't recreate store \(description.url?.lastPathComponent ?? "?"): \(error)")
+                }
+            }
+            container.persistentStoreDescriptions = [privateDescription, sharedDescription]
+        }
+
         privateStore = privateURL.flatMap { coordinator.persistentStore(for: $0) }
         sharedStore = sharedURL.flatMap { coordinator.persistentStore(for: $0) }
 
@@ -107,6 +132,30 @@ final class PersistenceController: @unchecked Sendable {
             self?.processHistory()
         }
         if !inMemory { observeCloudKitEvents() }
+    }
+
+    // MARK: - Migration
+
+    /// Upgrades stores created by older app versions, one model version at a time.
+    /// The models are built in code, so each stage names its source and destination model
+    /// explicitly; Core Data infers the (lightweight) mapping.
+    static func stagedMigrationManager() -> NSStagedMigrationManager {
+        func reference(_ model: NSManagedObjectModel) -> NSManagedObjectModelReference {
+            NSManagedObjectModelReference(model: model, versionChecksum: model.versionChecksum)
+        }
+        let v1 = reference(BudgetModel.v1), v2 = reference(BudgetModel.v2)
+        let v3 = reference(BudgetModel.v3), v4 = reference(BudgetModel.v4)
+        let v5 = reference(BudgetModel.v5), v6 = reference(BudgetModel.v6)
+        let v7 = reference(BudgetModel.shared)
+        // Each stage only adds entities and attributes, so no custom handlers are needed.
+        return NSStagedMigrationManager([
+            NSCustomMigrationStage(migratingFrom: v1, to: v2),
+            NSCustomMigrationStage(migratingFrom: v2, to: v3),
+            NSCustomMigrationStage(migratingFrom: v3, to: v4),
+            NSCustomMigrationStage(migratingFrom: v4, to: v5),
+            NSCustomMigrationStage(migratingFrom: v5, to: v6),
+            NSCustomMigrationStage(migratingFrom: v6, to: v7),
+        ])
     }
 
     // MARK: - History merging
@@ -135,6 +184,16 @@ final class PersistenceController: @unchecked Sendable {
         lastHistoryToken = lastToken
 
         let foreign = transactions.filter { $0.author != AppConfig.processAuthor }
+        // Expenses that just arrived from iCloud (logged on another device).
+        var arrived: [NSManagedObjectID] = []
+        context.performAndWait {
+            for transaction in foreign where (transaction.author ?? "").contains("CloudKit") {
+                for change in transaction.changes ?? [] where change.changeType == .insert
+                    && change.changedObjectID.entity.name == "Expense" {
+                    arrived.append(change.changedObjectID)
+                }
+            }
+        }
         let viewContext = container.viewContext
         viewContext.perform {
             for transaction in foreign {
@@ -143,6 +202,7 @@ final class PersistenceController: @unchecked Sendable {
         }
         Task { @MainActor in
             BudgetStore.refreshSnapshot()
+            BudgetNotifier.expensesArrived(arrived)
             NotificationCenter.default.post(name: .budgetDataChanged, object: nil)
         }
     }
@@ -272,6 +332,14 @@ final class PersistenceController: @unchecked Sendable {
         return (try? container.viewContext.fetch(request)) ?? []
     }
 
+    /// Removes someone from a budget you own. They lose access; your data stays.
+    @MainActor
+    func removeParticipant(_ participant: CKShare.Participant, from household: Household) async throws {
+        guard let share = existingShare(for: household), let privateStore else { return }
+        share.removeParticipant(participant)
+        try await container.persistUpdatedShare(share, in: privateStore)
+    }
+
     /// Called when your spouse taps the invite link you sent them.
     func acceptShare(_ metadata: CKShare.Metadata) async throws {
         guard let sharedStore else { return }
@@ -285,7 +353,19 @@ final class PersistenceController: @unchecked Sendable {
     /// deploy the schema to Production in the CloudKit Console before shipping.
     @MainActor
     func initializeCloudKitSchema() async throws {
-        try container.initializeCloudKitSchema(options: [])
+        // This call blocks until CloudKit answers, which can take a while. Run it off the
+        // main thread so iOS doesn't kill the app as unresponsive (signal 9) during launch.
+        nonisolated(unsafe) let container = self.container
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try container.initializeCloudKitSchema(options: [])
+                    continuation.resume()
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
 
         // Save a temporary share so cloudkit.share exists in the Development schema,
         // then delete its zone and the temporary household again.
