@@ -46,11 +46,13 @@ struct CategoryQuery: EntityStringQuery {
 enum BudgetIntentError: Error, CustomLocalizedStringResourceConvertible {
     case noBudget
     case invalidAmount
+    case noExpense
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noBudget: "Open Two Cents and create or join a budget first."
         case .invalidAmount: "The amount needs to be more than zero."
+        case .noExpense: "There are no expenses in this budget yet."
         }
     }
 }
@@ -82,8 +84,9 @@ struct LogExpenseIntent: AppIntent {
 
     init() {}
 
+    /// Returns the expense as message text, so a shortcut can text it with Send Message.
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
         guard let household = BudgetStore.currentHousehold() else { throw BudgetIntentError.noBudget }
         let cents = Money.cents(from: amount)
         guard cents > 0 else { throw BudgetIntentError.invalidAmount }
@@ -92,11 +95,12 @@ struct LogExpenseIntent: AppIntent {
             ?? merchant.flatMap { BudgetStore.suggestedCategory(forMerchant: $0, in: household) }
             ?? BudgetStore.fallbackCategory(in: household)
 
-        try BudgetStore.addExpense(amountCents: cents, category: picked, merchant: merchant,
-                                   note: note, source: .siri, household: household)
+        let expense = try BudgetStore.addExpense(amountCents: cents, category: picked, merchant: merchant,
+                                                 note: note, source: .siri, household: household)
         let left = BudgetStore.remaining(in: picked)
         let leftText = left >= 0 ? "\(Money.format(left)) left" : "\(Money.format(-left)) over"
-        return .result(dialog: "Logged \(Money.format(cents)) to \(picked.displayName). \(leftText) this month.")
+        return .result(value: ExpenseMessage.text(for: expense),
+                       dialog: "Logged \(Money.format(cents)) to \(picked.displayName). \(leftText) this month.")
     }
 }
 
@@ -163,8 +167,10 @@ struct LogWalletTransactionIntent: AppIntent {
 
     init() {}
 
+    /// Returns the purchase as message text, so the automation can text it with Send Message.
+    /// A repeat of a purchase just logged returns empty text, so it isn't texted twice.
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
         guard let household = BudgetStore.currentHousehold() else { throw BudgetIntentError.noBudget }
         let cents = Money.cents(from: abs(amount))
         guard cents > 0 else { throw BudgetIntentError.invalidAmount }
@@ -173,14 +179,15 @@ struct LogWalletTransactionIntent: AppIntent {
             ?? name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? "Wallet purchase"
         if BudgetStore.hasRecentDuplicate(amountCents: cents, merchant: merchant) {
-            return .result(dialog: "Already logged.")
+            return .result(value: "", dialog: "Already logged.")
         }
         let category = BudgetStore.suggestedCategory(forMerchant: merchant, in: household)
             ?? BudgetStore.fallbackCategory(in: household)
-        try BudgetStore.addExpense(amountCents: cents, category: category, merchant: merchant,
-                                   note: nil, source: .wallet, household: household,
-                                   card: card?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty)
-        return .result(dialog: "Logged \(Money.format(cents)) at \(merchant) to \(category.displayName).")
+        let expense = try BudgetStore.addExpense(amountCents: cents, category: category, merchant: merchant,
+                                                 note: nil, source: .wallet, household: household,
+                                                 card: card?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty)
+        return .result(value: ExpenseMessage.text(for: expense),
+                       dialog: "Logged \(Money.format(cents)) at \(merchant) to \(category.displayName).")
     }
 }
 

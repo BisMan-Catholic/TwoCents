@@ -538,6 +538,15 @@ struct AutomationGuideView: View {
             } header: {
                 Text("Or set it up without the shortcut")
             }
+            Section {
+                step(1, "In a shortcut or automation, after Log Expense or Log Wallet Transaction, add Shortcuts' “Send Message” action.")
+                step(2, "Set its message to the Two Cents action's result, and pick who to text from your contacts.")
+                step(3, "To text one you already logged, use “Get Expense Message” first. With no expense picked, it uses the last one logged.")
+            } header: {
+                Text("Text an expense to someone")
+            } footer: {
+                Text("The message reads like the expense bubble in Messages: the amount and category, where and who, and what's left. In an automation set to Run Immediately, Send Message can send it without you tapping Send. If the Wallet automation fires twice for one tap, the repeat gives no text, so add “If the result has any value” around Send Message to skip it.")
+            }
         }
         .navigationTitle("Automation")
     }
