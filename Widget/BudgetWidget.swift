@@ -62,12 +62,14 @@ struct BudgetWidgetView: View {
                 MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)
             case .systemExtraLarge:
                 ExtraLargeView(summary: summary)
-            #if os(iOS)
-            case .systemExtraLargePortrait:
-                TallView(summary: summary)
-            #endif
             default:
-                SmallView(summary: summary)
+                // The tall size is checked here rather than as a case, since the Mac
+                // widgets target macOS 15 and the tall size needs macOS 27.
+                if family.isTallPortrait {
+                    TallView(summary: summary)
+                } else {
+                    SmallView(summary: summary)
+                }
             }
         } else {
             VStack(spacing: 6) {
@@ -331,23 +333,33 @@ struct BudgetWidget: Widget {
                                                    .accessoryCircular, .accessoryRectangular,
                                                    .accessoryInline]
     #else
-    // Lock Screen sizes don't exist on the Mac, and the tall size needs macOS 27
-    // (the Mac app supports macOS 15). Extra large is a desktop size.
-    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
-                                                   .systemExtraLarge]
+    // Lock Screen sizes don't exist on the Mac. Extra large is a desktop size, and the
+    // tall size comes with macOS 27 (the Mac app supports macOS 15).
+    private static var families: [WidgetFamily] {
+        [.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge] + WidgetFamily.tallPortrait
+    }
     #endif
 }
 
 extension WidgetFamily {
-    /// The tall extra-large size (a full Home Screen page on iPhone, iOS 27). Always false
-    /// on the Mac, whose widgets target macOS 15 and don't offer it.
+    /// The tall extra-large size (a full Home Screen page on iPhone, iOS 27; a tall card on
+    /// the Mac desktop, macOS 27). False on a Mac before macOS 27.
     var isTallPortrait: Bool {
         #if os(iOS)
-        self == .systemExtraLargePortrait
+        return self == .systemExtraLargePortrait
         #else
-        false
+        if #available(macOS 27, *) { return self == .systemExtraLargePortrait }
+        return false
         #endif
     }
+
+    #if os(macOS)
+    /// The tall size, where this Mac offers it (macOS 27 and later).
+    static var tallPortrait: [WidgetFamily] {
+        if #available(macOS 27, *) { return [.systemExtraLargePortrait] }
+        return []
+    }
+    #endif
 }
 
 #if os(iOS)

@@ -231,8 +231,11 @@ struct QuickLogWidget: Widget {
     #if os(iOS)
     private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemExtraLargePortrait]
     #else
-    // The tall size needs macOS 27 (the Mac app supports macOS 15); extra large is a desktop size.
-    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemExtraLarge]
+    // Extra large is a desktop size, and the tall size comes with macOS 27 (the Mac app
+    // supports macOS 15).
+    private static var families: [WidgetFamily] {
+        [.systemSmall, .systemMedium, .systemExtraLarge] + WidgetFamily.tallPortrait
+    }
     #endif
 }
 

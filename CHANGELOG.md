@@ -53,7 +53,7 @@ All notable changes to Two Cents are documented here.
 - **Widgets**:
   - **Mac widgets**: Budget Left on the Mac desktop and in Notification Center, from the Mac app itself instead of mirrored from your iPhone, in sizes up to extra large, which shows every category and who spent what. Its "+" opens New Expense.
   - **More widgets**: a Category widget (Home Screen and Lock Screen), a Quick Log widget that opens Add Expense with a category already picked, an inline Lock Screen size, and a bigger number in StandBy. Category and Quick Log are on the Mac desktop too, and open New Expense with the category picked. On the Mac, Quick Log also comes in extra large, with 18 categories and what's left in each.
-  - **Tall extra-large widget** (iOS 27): Budget Left and Quick Log come in the new tall size that fills a page of the iPhone Home Screen. Budget Left shows what's left, what each of you spent, Left to Assign and up to 9 categories; Quick Log shows up to 20 category buttons with what's left in each.
+  - **Tall extra-large widget** (iOS 27 and macOS 27): Budget Left and Quick Log come in the new tall size that fills a page of the iPhone Home Screen, and as Extra Large Portrait on the Mac desktop. Budget Left shows what's left, what each of you spent, Left to Assign and up to 9 categories; Quick Log shows up to 20 category buttons with what's left in each.
 - **Apple Watch app**: see what's left this month and log an expense from your wrist.
 - **About** page in Settings: the version and build, help, what's new, report a problem (with the version filled in), rate the app, tell a friend, and the privacy policy.
 - Links like `twocents://tab/reports` open a specific tab (used by the App Store's custom product pages).
