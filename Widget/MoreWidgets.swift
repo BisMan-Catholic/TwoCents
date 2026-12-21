@@ -154,15 +154,17 @@ struct QuickLogWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: BudgetEntry
 
-    /// The extra-large size (the Mac desktop) has room for three rows of six bigger
-    /// buttons, each showing what's left.
+    /// The tall extra-large size (iOS 27) has room for five rows of bigger buttons, and the
+    /// extra-large size (the Mac desktop) for three rows of six; both show what's left.
+    private var isTall: Bool { family.isTallPortrait }
     private var isExtraLarge: Bool { family == .systemExtraLarge }
+    private var isBig: Bool { isTall || isExtraLarge }
 
     private var columns: Int { family == .systemSmall ? 2 : (isExtraLarge ? 6 : 4) }
 
     private var categories: [CategorySummary] {
         let rows = entry.summary?.categories.filter { $0.name != "Uncategorized" } ?? []
-        let count = family == .systemSmall ? 4 : (isExtraLarge ? 18 : 8)
+        let count = family == .systemSmall ? 4 : (isTall ? 20 : (isExtraLarge ? 18 : 8))
         // Busiest categories first.
         return Array(rows.sorted { $0.spentCents > $1.spentCents }.prefix(count))
     }
@@ -188,14 +190,14 @@ struct QuickLogWidgetView: View {
                 .accessibilityLabel("Log expense")
                 #endif
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: isExtraLarge ? 8 : 6), count: columns),
-                      spacing: isExtraLarge ? 8 : 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: isBig ? 8 : 6), count: columns),
+                      spacing: isBig ? 8 : 6) {
                 ForEach(categories) { row in
                     Link(destination: URL(string: "twocents://add?category=\(row.id.uuidString)")!) {
                         VStack(spacing: 2) {
-                            Text(row.emoji).font(isExtraLarge ? .title2 : .title3)
+                            Text(row.emoji).font(isBig ? .title2 : .title3)
                             Text(row.name).font(.caption2).lineLimit(1)
-                            if isExtraLarge && row.availableCents > 0 {
+                            if isBig && row.availableCents > 0 {
                                 // What's left, so you can see it before you log.
                                 Text(Money.format(row.remainingCents, showCents: false))
                                     .font(.caption2.monospacedDigit())
@@ -204,8 +206,8 @@ struct QuickLogWidgetView: View {
                             }
                         }
                         .padding(.horizontal, 2)
-                        .frame(maxWidth: .infinity, minHeight: isExtraLarge ? 76 : 44)
-                        .background(.fill.secondary, in: RoundedRectangle(cornerRadius: isExtraLarge ? 14 : 10))
+                        .frame(maxWidth: .infinity, minHeight: isBig ? 76 : 44)
+                        .background(.fill.secondary, in: RoundedRectangle(cornerRadius: isBig ? 14 : 10))
                     }
                     .accessibilityLabel("Log \(row.name) expense")
                 }
@@ -227,9 +229,17 @@ struct QuickLogWidget: Widget {
     }
 
     #if os(iOS)
-    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium]
+    private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemExtraLargePortrait]
     #else
-    // Extra large is a desktop size.
+    // The tall size needs macOS 27 (the Mac app supports macOS 15); extra large is a desktop size.
     private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemExtraLarge]
     #endif
 }
+
+#if os(iOS)
+#Preview("Quick Log, tall", as: .systemExtraLargePortrait) {
+    QuickLogWidget()
+} timeline: {
+    BudgetEntry(date: .now, summary: .gallerySample(for: .systemExtraLargePortrait))
+}
+#endif

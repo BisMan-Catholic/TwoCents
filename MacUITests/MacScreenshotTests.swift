@@ -2,6 +2,7 @@ import XCTest
 
 /// Captures Mac App Store screenshots. Run by the Screenshots workflow (MacScreenshots
 /// scheme); each window capture is placed on the App Store background and uploaded.
+/// Attachment names become file names (and the order on the App Store).
 final class MacScreenshotTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
@@ -10,6 +11,7 @@ final class MacScreenshotTests: XCTestCase {
     @MainActor
     func testMacScreenshots() {
         let app = XCUIApplication()
+        // Screenshot mode seeds demo data; ignore any restored window state.
         app.launchArguments = ["-screenshots", "-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         app.activate()
@@ -52,6 +54,9 @@ final class MacScreenshotTests: XCTestCase {
         app.terminate()
     }
 
+    // MARK: - Helpers
+
+    /// Clicks a section in the sidebar. SwiftUI's sidebar list is an outline on the Mac.
     @MainActor
     private func open(_ name: String, in app: XCUIApplication) {
         for row in [app.outlines.staticTexts[name].firstMatch,
@@ -66,12 +71,13 @@ final class MacScreenshotTests: XCTestCase {
         if text.waitForExistence(timeout: 2) { text.click() }
     }
 
+    /// Captures the app's window alone (not the whole desktop) once the screen has loaded.
     @MainActor
     private func snap(_ name: String, after element: XCUIElement, in app: XCUIApplication) {
         if !element.waitForExistence(timeout: 12) {
             XCTFail("Timed out waiting for \(name) screen element")
         }
-        sleep(2)
+        sleep(2) // let images and animations settle
         let window = app.windows.firstMatch
         guard window.waitForExistence(timeout: 5) else {
             XCTFail("No window available to capture \(name)")

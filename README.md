@@ -28,6 +28,8 @@ Give each category a monthly limit, such as Groceries $800 or Gas $300. Two Cent
 ### 💬 Budget in your iMessage thread
 Open Two Cents from the app drawer in your conversation. Log an expense in a couple of taps and it posts a bubble showing the amount, the category and what's left, like *"🛒 $42.00 · Groceries · $358 left"*. You can also share a summary of the whole month. Tap any bubble to see the latest numbers.
 
+Turn on **Purchase Check** in **Settings → Features** to ask each other *"Can we buy this?"* before a bigger purchase. Set the amount that suggests asking first; your spouse answers **Yes** or **Not now** right on the bubble, the answer shows in the app on both phones, and a yes can be logged with one tap.
+
 ### ☁️ Shared through iCloud
 One of you creates the budget and sends an invite. The other taps it and you're in the same budget. Two Cents uses Apple's built-in iCloud sharing, so there's nothing to sign up for and your data stays in your own iCloud accounts.
 
@@ -47,6 +49,8 @@ Set up a Shortcuts **Transaction** automation once, and every Apple Pay tap is l
 ### 📥 Import from Apple Card or your bank
 Export transactions from Wallet (Apple Card → Card Balance → Export Transactions → CSV), or download a CSV from your bank, and share it to Two Cents. A preview shows every purchase with a category already picked, skips payments and credits, flags anything that's already in your budget, and knows who made each purchase.
 
+Banks without a CSV export? Share or drop a **PDF statement** instead: Two Cents reads the transactions out of it on your device.
+
 With FinanceKit, Two Cents can also read Apple Card, Apple Cash and Savings purchases straight from Wallet, with no file to export (once Apple enables it for the app).
 
 ### 🎯 Savings goals and income
@@ -62,7 +66,10 @@ A year at a glance: spending by month, totals by category with month-over-month 
 Snap a photo of the receipt, split one Target run between Groceries and Household, tag expenses like #vacation, and search or filter everything on the Activity tab.
 
 ### 🔁 Rollover and recurring bills
-Turn on rollover for a category and whatever's left carries into next month, which is good for car repairs or Christmas. Add recurring bills like the mortgage, internet or subscriptions, and they're added on their due day automatically, with a "Coming Up" list so there are no surprises.
+Turn on rollover for a category and whatever's left carries into next month, which is good for car repairs or Christmas. Add recurring bills like the mortgage, internet or subscriptions, and they're added on their due day automatically, with a "Coming Up" list so there are no surprises. Turn on **Subscription Finder** in **Settings → Features** and Two Cents spots the charges that repeat in what you import or log, shows what each costs a year, turns one into a recurring bill with a tap, and can let you know when a price goes up.
+
+### 🧰 Optional planning tools
+Turn on only what you want in **Settings → Features**: a monthly plan (budgeted vs. actual), paycheck schedules with third-paycheck months, an emergency-fund goal sized to your expenses, moving last month's leftover into savings, 3- and 6-month averages with suggested limits, giving by recipient with a year-end statement, reimbursements (FSA, HSA, insurance), yearly bills and insurance policies, debt payoff dates, a "Can we buy this?" purchase check in Messages, and a month-end review on the 1st (what went over, what was left and where the leftover went) that you can share in your iMessage thread. Already budget in a spreadsheet? Export it as CSV and Two Cents sets up your categories, bills and paychecks from it. **Settings → Reset** starts rollover over, undoes the last import, and more.
 
 ### 🔔 Notifications
 Get a heads-up when your spouse logs something, when a category hits 80% or goes over, and when the month wraps up.
@@ -71,7 +78,7 @@ Get a heads-up when your spouse logs something, when a category hits 80% or goes
 Check what's left and log an expense from your wrist. On the Mac, see the whole budget in one window, sort and search every expense, and drop a CSV on the window to import it.
 
 ### 📱 Widgets and quick logging
-See what's left this month on your Home Screen (small, medium and large), in StandBy, or on the Lock Screen. On the Mac, add them to the desktop or Notification Center. Add a **Category** widget for Groceries or Gas, or the **Quick Log** widget to log straight into a category. Tap "+" on a widget, or add the **Log Expense** control to Control Center or the Action button, to jump straight to Add Expense.
+See what's left this month on your Home Screen (small, medium, large, and on iOS 27 the tall extra-large size that fills a Home Screen page), in StandBy, or on the Lock Screen. On the Mac, add them to the desktop or Notification Center. Add a **Category** widget for Groceries or Gas, or the **Quick Log** widget to log straight into a category. Tap "+" on a widget, or add the **Log Expense** control to Control Center or the Action button, to jump straight to Add Expense.
 
 ## Getting started
 

@@ -11,11 +11,11 @@ struct BudgetEntry: TimelineEntry {
 
 struct BudgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> BudgetEntry {
-        BudgetEntry(date: .now, summary: .sample)
+        BudgetEntry(date: .now, summary: .gallerySample(for: context.family))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (BudgetEntry) -> Void) {
-        let summary = context.isPreview ? MonthSummary.sample : SnapshotStore.read()
+        let summary = context.isPreview ? MonthSummary.gallerySample(for: context.family) : SnapshotStore.read()
         completion(BudgetEntry(date: .now, summary: summary?.rolledForward(to: .now)))
     }
 
@@ -62,6 +62,10 @@ struct BudgetWidgetView: View {
                 MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)
             case .systemExtraLarge:
                 ExtraLargeView(summary: summary)
+            #if os(iOS)
+            case .systemExtraLargePortrait:
+                TallView(summary: summary)
+            #endif
             default:
                 SmallView(summary: summary)
             }
@@ -122,27 +126,20 @@ private struct MediumView: View {
     let summary: MonthSummary
     let rows: Int
 
-    /// Categories closest to running out come first.
-    private var top: [CategorySummary] {
-        summary.categories
-            .filter { $0.limitCents > 0 }
-            .sorted { $0.progress > $1.progress }
-            .prefix(rows)
-            .map { $0 }
-    }
-
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             SmallView(summary: summary).frame(maxWidth: 120)
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(top) { CategoryRowView(row: $0) }
+                ForEach(summary.closestToRunningOut(rows)) { row in
+                    CategoryRow(row: row)
+                }
             }
         }
     }
 }
 
-/// One category's name, what's left and its progress bar.
-private struct CategoryRowView: View {
+/// One category's name, what's left, and a bar.
+private struct CategoryRow: View {
     let row: CategorySummary
 
     var body: some View {
@@ -165,44 +162,153 @@ private struct CategoryRowView: View {
 private struct ExtraLargeView: View {
     let summary: MonthSummary
 
-    private var rows: [CategorySummary] {
-        Array(summary.categories
-            .filter { $0.limitCents > 0 }
-            .sorted { $0.progress > $1.progress }
-            .prefix(16))
-    }
-
     private var spenders: [(name: String, cents: Int64)] {
         summary.spentBySpender
             .filter { !$0.key.isEmpty && $0.value > 0 }
             .sorted { $0.value > $1.value }
-            .prefix(4)
+            .prefix(3)
             .map { (name: $0.key, cents: $0.value) }
     }
 
     var body: some View {
         HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 SmallView(summary: summary).frame(height: 130)
-                if !spenders.isEmpty {
-                    Divider()
-                    Text("Who spent what").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    ForEach(spenders, id: \.name) { spender in
-                        HStack {
-                            Text(spender.name).font(.caption).lineLimit(1)
-                            Spacer()
-                            Text(Money.format(spender.cents, showCents: false)).font(.caption.monospacedDigit())
-                        }
-                    }
+                ForEach(spenders, id: \.name) { spender in
+                    StatTile(title: "\(spender.name) spent", value: spender.cents)
+                }
+                if let leftToAssign = summary.leftToAssignCents {
+                    StatTile(title: "To assign", value: leftToAssign, warnIfNegative: true)
                 }
                 Spacer(minLength: 0)
             }
             .frame(width: 170)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible())],
                       alignment: .leading, spacing: 10) {
-                ForEach(rows) { CategoryRowView(row: $0) }
+                ForEach(summary.closestToRunningOut(16)) { CategoryRow(row: $0) }
             }
         }
+    }
+}
+
+/// The tall extra-large widget, new in iOS 27 (a full Home Screen page on iPhone, 4 icons
+/// wide by 6 tall): the total up top, who spent what, then the categories at full width.
+private struct TallView: View {
+    let summary: MonthSummary
+
+    /// About what fits under the header on the smallest iPhone before rows get cut off.
+    private let rows = 9
+
+    private var spenders: [(name: String, cents: Int64)] {
+        summary.spentBySpender
+            .sorted { $0.value > $1.value }
+            .prefix(2)
+            .map { (name: $0.key, cents: $0.value) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(summary.month.formatted(.dateTime.month(.wide)))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text(summary.householdName)
+                        .font(.headline)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                AddButton()
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(Money.format(abs(summary.totalRemainingCents), showCents: false))
+                        .font(.system(.largeTitle, design: .rounded).bold())
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                        .foregroundStyle(summary.totalRemainingCents < 0 ? .red : .primary)
+                    Text(summary.totalRemainingCents < 0
+                         ? "over budget"
+                         : "left of \(Money.format(summary.totalLimitCents, showCents: false))")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                ProgressView(value: summary.progress)
+                    .tint(summary.totalRemainingCents < 0 ? .red : .green)
+            }
+
+            if !spenders.isEmpty || summary.leftToAssignCents != nil {
+                HStack(spacing: 8) {
+                    ForEach(spenders, id: \.name) { spender in
+                        StatTile(title: "\(spender.name) spent", value: spender.cents)
+                    }
+                    if let leftToAssign = summary.leftToAssignCents {
+                        StatTile(title: "To assign", value: leftToAssign, warnIfNegative: true)
+                    }
+                }
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(summary.closestToRunningOut(rows)) { row in
+                    CategoryRow(row: row)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// A small labeled amount, used for who spent what in the tall and extra-large widgets.
+private struct StatTile: View {
+    let title: String
+    let value: Int64
+    var warnIfNegative = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(Money.format(value, showCents: false))
+                .font(.callout.weight(.semibold).monospacedDigit())
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+                .foregroundStyle(warnIfNegative && value < 0 ? .red : .primary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.fill.secondary, in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+extension MonthSummary {
+    /// Categories with a limit, closest to running out first.
+    func closestToRunningOut(_ count: Int) -> [CategorySummary] {
+        Array(categories
+            .filter { $0.limitCents > 0 }
+            .sorted { $0.progress > $1.progress }
+            .prefix(count))
+    }
+
+    /// What the widget gallery shows. The tall size gets a fuller month so the preview
+    /// isn't mostly empty; everything here is made up.
+    static func gallerySample(for family: WidgetFamily) -> MonthSummary {
+        guard family.isTallPortrait else { return .sample }
+        var summary = MonthSummary.sample
+        summary.categories += [
+            CategorySummary(id: UUID(), name: "Household", emoji: "🧺", limitCents: 15_000, spentCents: 9_870),
+            CategorySummary(id: UUID(), name: "Utilities", emoji: "💡", limitCents: 35_000, spentCents: 31_220),
+            CategorySummary(id: UUID(), name: "Giving", emoji: "⛪️", limitCents: 40_000, spentCents: 20_000),
+            CategorySummary(id: UUID(), name: "Clothing", emoji: "👕", limitCents: 10_000, spentCents: 2_499),
+            CategorySummary(id: UUID(), name: "Gifts", emoji: "🎁", limitCents: 12_000, spentCents: 7_650),
+        ]
+        return summary
     }
 }
 
@@ -221,14 +327,27 @@ struct BudgetWidget: Widget {
 
     #if os(iOS)
     private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
-                                                   .systemExtraLarge,
+                                                   .systemExtraLarge, .systemExtraLargePortrait,
                                                    .accessoryCircular, .accessoryRectangular,
                                                    .accessoryInline]
     #else
-    // Lock Screen sizes don't exist on the Mac; extra large is a desktop size.
+    // Lock Screen sizes don't exist on the Mac, and the tall size needs macOS 27
+    // (the Mac app supports macOS 15). Extra large is a desktop size.
     private static let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge,
                                                    .systemExtraLarge]
     #endif
+}
+
+extension WidgetFamily {
+    /// The tall extra-large size (a full Home Screen page on iPhone, iOS 27). Always false
+    /// on the Mac, whose widgets target macOS 15 and don't offer it.
+    var isTallPortrait: Bool {
+        #if os(iOS)
+        self == .systemExtraLargePortrait
+        #else
+        false
+        #endif
+    }
 }
 
 #if os(iOS)
@@ -264,6 +383,14 @@ struct TwoCentsWidgetBundle: WidgetBundle {
 } timeline: {
     BudgetEntry(date: .now, summary: .sample)
 }
+
+#if os(iOS)
+#Preview("Budget Left, tall", as: .systemExtraLargePortrait) {
+    BudgetWidget()
+} timeline: {
+    BudgetEntry(date: .now, summary: .gallerySample(for: .systemExtraLargePortrait))
+}
+#endif
 
 #if os(macOS)
 #Preview("Budget Left, extra large", as: .systemExtraLarge) {

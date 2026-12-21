@@ -27,7 +27,7 @@ struct MacRootView: View {
             }
         }
         .fileImporter(isPresented: $router.showFileImporter,
-                      allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
+                      allowedContentTypes: [.commaSeparatedText, .pdf, .plainText, .text]) { result in
             if case .success(let url) = result { importer.open(url) }
         }
         .dropDestination(for: URL.self) { urls, _ in
@@ -96,8 +96,25 @@ private struct MacWelcome: View {
 
 private enum MacSection: String, CaseIterable, Identifiable {
     case budget = "Budget", activity = "Activity", people = "People", income = "Income", goals = "Goals",
-         reports = "Reports", bills = "Recurring Bills", categories = "Categories"
+         reports = "Reports", bills = "Recurring Bills", categories = "Categories",
+         plan = "Monthly Plan", paychecks = "Paychecks", averages = "Averages", giving = "Giving",
+         reimbursements = "Reimbursements", debts = "Debts", purchaseChecks = "Purchase Checks", review = "Month Review", subscriptions = "Subscriptions"
     var id: String { rawValue }
+    /// Optional sections show only when their feature is on (Settings → Features).
+    var feature: BudgetFeature? {
+        switch self {
+        case .plan: .plan
+        case .paychecks: .paySchedule
+        case .averages: .averages
+        case .giving: .givingRecipients
+        case .reimbursements: .reimbursements
+        case .debts: .debts
+        case .purchaseChecks: .purchaseCheck
+        case .review: .monthReview
+        case .subscriptions: .subscriptions
+        default: nil
+        }
+    }
     var icon: String {
         switch self {
         case .budget: "chart.pie.fill"
@@ -108,6 +125,7 @@ private enum MacSection: String, CaseIterable, Identifiable {
         case .reports: "chart.bar.xaxis"
         case .bills: "repeat"
         case .categories: "square.grid.2x2"
+        default: feature?.systemImage ?? "circle"
         }
     }
 }
@@ -120,14 +138,14 @@ private struct MacMainView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(MacSection.allCases, selection: $section) { item in
+            List(MacSection.allCases.filter { $0.feature.map(household.isEnabled) ?? true }, selection: $section) { item in
                 Label(item.rawValue, systemImage: item.icon).tag(item)
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(household.displayName).font(.headline)
-                    Text("Drop a bank or Apple Card CSV anywhere to import it.")
+                    Text("Drop a bank or Apple Card CSV, or a PDF statement, anywhere to import it.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding()
@@ -142,6 +160,15 @@ private struct MacMainView: View {
             case .reports: NavigationStack { ReportsView(household: household) }
             case .bills: MacBillsView(household: household)
             case .categories: MacCategoriesView(household: household)
+            case .plan: NavigationStack { PlanView(household: household, month: month) }
+            case .paychecks: NavigationStack { PaySchedulesView(household: household) }
+            case .averages: NavigationStack { AveragesView(household: household) }
+            case .giving: NavigationStack { GivingView(household: household) }
+            case .reimbursements: NavigationStack { ReimbursementsView(household: household) }
+            case .debts: NavigationStack { DebtsView(household: household) }
+            case .purchaseChecks: NavigationStack { PurchaseChecksView(household: household) }
+            case .review: NavigationStack { MacMonthReviewView(household: household) }
+            case .subscriptions: NavigationStack { SubscriptionsView(household: household) }
             }
         }
         .toolbar {
@@ -197,6 +224,41 @@ private struct MonthStepper: View {
 
     private func shift(_ months: Int) {
         month = Calendar.current.date(byAdding: .month, value: months, to: month) ?? month
+    }
+}
+
+// MARK: - Month review
+
+/// Month-End Review (Settings → Features): last month by default, any earlier month by choice.
+private struct MacMonthReviewView: View {
+    @ObservedObject var household: Household
+    @State private var month = Calendar.current.date(byAdding: .month, value: -1, to: .now) ?? .now
+    /// Watched so the review redraws when leftover money is moved into a goal.
+    @FetchRequest private var contributions: FetchedResults<GoalContribution>
+
+    init(household: Household) {
+        _household = ObservedObject(wrappedValue: household)
+        _contributions = FetchRequest(sortDescriptors: [],
+                                      predicate: NSPredicate(format: "household == %@", household))
+    }
+
+    var body: some View {
+        _ = contributions.count
+        let review = BudgetStore.monthReview(for: household, month: month)
+        return Form {
+            Section {
+                MonthStepper(month: $month)
+                MonthReviewCard(review: review)
+            }
+            MonthReviewSections(review: review)
+            if !review.isEmpty {
+                Section {
+                    ShareLink(item: review.shareText()) { Label("Share Review…", systemImage: "square.and.arrow.up") }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("\(review.monthName()) Review")
     }
 }
 

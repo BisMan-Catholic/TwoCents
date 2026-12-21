@@ -13,6 +13,12 @@ struct TwoCentsMacApp: App {
         if ScreenshotMode.isActive {
             MainActor.assumeIsolated { ScreenshotMode.seed() }
         }
+        #if DEBUG
+        // scripts/setup-cloudkit-schema.sh: create the Development schema, print the result, quit.
+        if SchemaSetup.isActive {
+            Task { @MainActor in exit(await SchemaSetup.run() ? 0 : 1) }
+        }
+        #endif
     }
 
     var body: some Scene {
@@ -66,6 +72,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        // Lets CloudKit push changes from the iPhones while the app is open.
         NSApplication.shared.registerForRemoteNotifications()
     }
 

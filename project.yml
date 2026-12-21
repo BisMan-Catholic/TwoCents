@@ -10,7 +10,7 @@ settings:
     APP_BUNDLE_ID: com.bismanautomations.twocents
     APP_GROUP_ID: group.com.bismanautomations.twocents
     ICLOUD_CONTAINER_ID: iCloud.com.bismanautomations.twocents
-    MARKETING_VERSION: "1.3.0"
+    MARKETING_VERSION: "1.5.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
     SWIFT_STRICT_CONCURRENCY: minimal
@@ -47,6 +47,8 @@ schemes:
       config: Debug
     archive:
       config: Release
+  # Mac App Store screenshots (run by the Screenshots workflow). Kept out of the
+  # main Mac scheme so normal builds don't need the screenshot-only entitlements.
   MacScreenshots:
     build:
       targets:
@@ -237,6 +239,10 @@ targets:
     sources:
       - Tests/TransactionImportTests.swift
       - Tests/MigrationTests.swift
+      - Tests/MerchantNamesTests.swift
+      - Tests/PurchaseCheckTests.swift
+      - Tests/MonthReviewTests.swift
+      - Tests/SubscriptionFinderTests.swift
       - path: Tests/Fixtures
         buildPhase: resources
     settings:
@@ -313,6 +319,10 @@ targets:
       - App/Views/AboutView.swift
       - App/Views/ReportsView.swift
       - App/Views/AdaptiveLayout.swift
+      - App/Views/FeatureViews.swift
+      - App/Views/PurchaseCheckViews.swift
+      - App/Views/MerchantViews.swift
+      - App/Views/SubscriptionsView.swift
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: Resources/MacAssets.xcassets
@@ -325,6 +335,8 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES
+        # The Screenshots workflow sets MAC_APP_ENTITLEMENTS to Mac/Screenshots.entitlements,
+        # which an ad hoc signed build can launch with. Only this target uses it.
         MAC_APP_ENTITLEMENTS: Mac/TwoCentsMac.entitlements
         # XcodeGen sets CODE_SIGN_ENTITLEMENTS to the generated file below and replaces
         # any value here, so the screenshot run couldn't swap in Mac/Screenshots.entitlements.
