@@ -33,7 +33,10 @@ final class MacScreenshotTests: XCTestCase {
         snap("03-People", after: app.staticTexts["Sarah"].firstMatch, in: app)
 
         open("Reports", in: app)
-        snap("04-Reports", after: app.staticTexts["By Category"].firstMatch, in: app)
+        // The year's total and monthly average are always the first row. The
+        // "By Category" section header isn't a static text on the Mac, so waiting
+        // for it timed out and the shot was taken early.
+        snap("04-Reports", after: app.staticTexts["Monthly average"].firstMatch, in: app)
 
         open("Budget", in: app)
         let add = app.buttons["New Expense"].firstMatch
