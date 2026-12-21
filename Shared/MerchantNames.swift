@@ -143,21 +143,23 @@ extension MerchantNames {
     /// Every merchant with expenses in the budget, by name.
     static func merchants(in household: Household) -> [Merchant] {
         let context = household.managedObjectContext ?? BudgetStore.context
-        let request = NSFetchRequest<NSDictionary>(entityName: "Expense")
+        // Counted here rather than with a grouped dictionary fetch: the in-memory
+        // store (screenshot mode and tests) can't group or count, and throws an
+        // Objective-C exception that `try?` doesn't catch, so the app crashed.
+        let request = NSFetchRequest<NSManagedObject>(entityName: "Expense")
         request.predicate = NSPredicate(format: "household == %@ AND merchant != nil AND merchant != ''", household)
-        let count = NSExpressionDescription()
-        count.name = "count"
-        count.expression = NSExpression(forFunction: "count:", arguments: [NSExpression(forKeyPath: "merchant")])
-        count.expressionResultType = .integer64AttributeType
-        request.propertiesToFetch = ["merchant", count]
-        request.propertiesToGroupBy = ["merchant"]
-        request.resultType = .dictionaryResultType
-        let rows = (try? context.fetch(request)) ?? []
+        request.propertiesToFetch = ["merchant"]
+        request.returnsObjectsAsFaults = false
+        let expenses = (try? context.fetch(request)) ?? []
+        var counts: [String: Int] = [:]
+        for expense in expenses {
+            if let merchant = expense.value(forKey: "merchant") as? String { counts[merchant, default: 0] += 1 }
+        }
         let custom = names(in: household)
         var groups: [String: (name: String, raws: [(String, Int)], renamed: Bool)] = [:]
-        for row in rows {
-            guard let raw = (row["merchant"] as? String)?.trimmingCharacters(in: .whitespaces), !raw.isEmpty else { continue }
-            let n = (row["count"] as? Int) ?? 0
+        for (merchant, n) in counts {
+            let raw = merchant.trimmingCharacters(in: .whitespaces)
+            guard !raw.isEmpty else { continue }
             let customName = custom[BudgetStore.merchantKey(raw)]
             let name = customName ?? tidy(raw)
             let key = groupKey(name)

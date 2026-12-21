@@ -79,6 +79,36 @@ final class MerchantNamesTests: XCTestCase {
         MerchantNames.invalidate()
     }
 
+    /// The in-memory store (screenshot mode and tests) can't run grouped dictionary
+    /// fetches, which crashed the import preview in the screenshot tests.
+    @MainActor
+    func testMerchantsAreCountedOnTheInMemoryStore() throws {
+        let container = NSPersistentContainer(name: "Merchants", managedObjectModel: BudgetModel.shared)
+        let description = NSPersistentStoreDescription()
+        description.type = NSInMemoryStoreType
+        container.persistentStoreDescriptions = [description]
+        var loadError: Error?
+        container.loadPersistentStores { _, error in loadError = error }
+        XCTAssertNil(loadError)
+        let context = container.viewContext
+
+        let household = Household(context: context)
+        household.id = UUID()
+        for raw in ["SQ *CORNER COFFEE", "SQ *CORNER COFFEE", "Corner Coffee", "Hardware Barn", ""] {
+            let expense = Expense(context: context)
+            expense.id = UUID()
+            expense.household = household
+            expense.merchant = raw
+        }
+        MerchantNames.invalidate()
+
+        let merchants = MerchantNames.merchants(in: household)
+        XCTAssertEqual(merchants.map(\.name), ["Corner Coffee", "Hardware Barn"], "Blank names are left out")
+        XCTAssertEqual(merchants.first?.expenseCount, 3, "Raw names that tidy to the same name are combined")
+        XCTAssertEqual(merchants.first?.rawNames, ["SQ *CORNER COFFEE", "Corner Coffee"], "Most used raw name first")
+        XCTAssertEqual(merchants.last?.expenseCount, 1)
+    }
+
     func testFirstOneDotFourStoreMigratesToMerchantNames() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
