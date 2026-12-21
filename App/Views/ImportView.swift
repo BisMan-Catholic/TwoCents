@@ -180,6 +180,9 @@ struct ImportPreviewView: View {
             let names = cards.mapValues { $0.trimmingCharacters(in: .whitespaces) }
             for (detected, name) in names { ImportMatcher.rememberCardName(name, for: detected.nilIfEmpty) }
             importedCount = try ImportMatcher.commit(candidates, to: household, cardNames: names)
+            #if os(iOS)
+            if pending.result.formatName == "Apple Card" { AppleCardImporter.markImported() }
+            #endif
         } catch {
             errorMessage = PersistenceController.describe(error)
         }

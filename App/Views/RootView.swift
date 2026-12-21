@@ -145,6 +145,7 @@ struct MainTabView: View {
             }
             if ScreenshotMode.isActive { return }
             await BudgetNotifier.requestAuthorizationIfNeeded()
+            await AppleCardImporter.checkInBackground()
         }
     }
 }

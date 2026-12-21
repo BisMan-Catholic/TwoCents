@@ -56,6 +56,7 @@ All notable changes to Two Cents are documented here.
 - **Apple Watch app**: see what's left this month and log an expense from your wrist.
 - **About** page in Settings: the version and build, help, what's new, report a problem (with the version filled in), rate the app, tell a friend, and the privacy policy.
 - Links like `twocents://tab/reports` open a specific tab (used by the App Store's custom product pages).
+- **Apple Card import with FinanceKit** (when Apple enables it for Two Cents): read Apple Card, Apple Cash and Savings purchases straight from Wallet, with no CSV to export, and review them before they're added.
 
 ### Changed
 - Expense messages also show what's left of the whole month's budget, not just the category, and the progress bars in message bubbles draw correctly.
