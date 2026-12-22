@@ -30,11 +30,13 @@ jobs:
           cache: gradle
 
       # Unit tests for the iCloud client, sync and budget math, then a debug build.
-      # The CloudKit API token comes from a repository secret when there is one; without
-      # it the app builds and shows a "no API token" screen.
+      # The CloudKit API tokens come from repository secrets when there are some: debug
+      # builds use the Development token, release builds the Production one. Without a
+      # token the app builds and shows a "no API token" screen.
       - name: Test and build
         env:
           CLOUDKIT_API_TOKEN: ${{ secrets.CLOUDKIT_API_TOKEN }}
+          CLOUDKIT_API_TOKEN_DEV: ${{ secrets.CLOUDKIT_API_TOKEN_DEV }}
         run: ./gradlew --no-daemon :core:test :app:assembleDebug :app:lintDebug
 
       - uses: actions/upload-artifact@v4

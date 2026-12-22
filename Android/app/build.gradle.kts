@@ -5,9 +5,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The CloudKit API token is never committed. Give it as a Gradle property
-// (twocents.cloudkitApiToken in ~/.gradle/gradle.properties or local.properties) or in the
-// CLOUDKIT_API_TOKEN environment variable, as CI does from a repository secret.
+// CloudKit API tokens are never committed. Each comes from a Gradle property (in
+// ~/.gradle/gradle.properties or local.properties) or an environment variable, as CI does
+// from repository secrets. A token only works in the CloudKit environment it was made in:
+// - release builds use Production with twocents.cloudkitApiToken / CLOUDKIT_API_TOKEN
+// - debug builds use Development with twocents.cloudkitApiTokenDev / CLOUDKIT_API_TOKEN_DEV
+//   (set twocents.debugUsesProduction=true to point a debug build at the real budget)
 val localProperties = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
 }
@@ -18,8 +21,9 @@ fun setting(name: String, env: String, default: String = ""): String =
         ?: default
 
 val cloudKitContainer = setting("twocents.cloudkitContainer", "CLOUDKIT_CONTAINER", "iCloud.com.bismanautomations.twocents")
-val cloudKitEnvironment = setting("twocents.cloudkitEnvironment", "CLOUDKIT_ENVIRONMENT", "production")
-val cloudKitApiToken = setting("twocents.cloudkitApiToken", "CLOUDKIT_API_TOKEN")
+val productionToken = setting("twocents.cloudkitApiToken", "CLOUDKIT_API_TOKEN")
+val developmentToken = setting("twocents.cloudkitApiTokenDev", "CLOUDKIT_API_TOKEN_DEV")
+val debugUsesProduction = setting("twocents.debugUsesProduction", "TWOCENTS_DEBUG_USES_PRODUCTION").toBoolean()
 
 fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
@@ -40,14 +44,19 @@ android {
         versionName = "0.1.0"
 
         buildConfigField("String", "CLOUDKIT_CONTAINER", quoted(cloudKitContainer))
-        buildConfigField("String", "CLOUDKIT_ENVIRONMENT", quoted(cloudKitEnvironment))
-        buildConfigField("String", "CLOUDKIT_API_TOKEN", quoted(cloudKitApiToken))
         // Apple sends the sign-in back to cloudkit-<container, lowercased>://
         manifestPlaceholders["cloudkitScheme"] = "cloudkit-" + cloudKitContainer.lowercase()
     }
 
     buildTypes {
+        debug {
+            val production = debugUsesProduction
+            buildConfigField("String", "CLOUDKIT_ENVIRONMENT", quoted(if (production) "production" else "development"))
+            buildConfigField("String", "CLOUDKIT_API_TOKEN", quoted(if (production) productionToken else developmentToken))
+        }
         release {
+            buildConfigField("String", "CLOUDKIT_ENVIRONMENT", quoted("production"))
+            buildConfigField("String", "CLOUDKIT_API_TOKEN", quoted(productionToken))
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

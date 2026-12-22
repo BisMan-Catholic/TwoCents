@@ -63,7 +63,7 @@ fun AppScreen(viewModel: AppViewModel) {
     }
 
     when {
-        !state.configured -> NotConfigured()
+        !state.configured -> NotConfigured(state.environment)
         !state.signedIn -> SignInScreen(state, snackbar, onSignIn = viewModel::startSignIn)
         else -> SignedIn(viewModel, state, snackbar)
     }
@@ -145,11 +145,17 @@ private fun NoBudgets(syncing: Boolean, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun NotConfigured() {
+private fun NotConfigured(environment: String) {
+    val (property, secret) = if (environment == "development") {
+        "twocents.cloudkitApiTokenDev" to "CLOUDKIT_API_TOKEN_DEV"
+    } else {
+        "twocents.cloudkitApiToken" to "CLOUDKIT_API_TOKEN"
+    }
     CenteredMessage(
         title = "This build has no iCloud API token",
-        body = "Add the CloudKit API token as twocents.cloudkitApiToken in local.properties " +
-            "(or CLOUDKIT_API_TOKEN) and build again. See Android/README.md.",
+        body = "It uses the iCloud $environment environment. Add a CloudKit API token made in " +
+            "that environment as $property in local.properties (or $secret) and build " +
+            "again. See Android/README.md.",
     )
 }
 

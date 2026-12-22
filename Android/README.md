@@ -43,9 +43,19 @@ builds keep working.
 
 ## Setup (once)
 
+The app has two iCloud environments, each with its own API token, because a token only
+works in the environment it was made in:
+
+| Build | iCloud environment | Gradle property | CI secret |
+| --- | --- | --- | --- |
+| Release | Production (TestFlight and App Store data) | `twocents.cloudkitApiToken` | `CLOUDKIT_API_TOKEN` |
+| Debug | Development (Debug builds from Xcode) | `twocents.cloudkitApiTokenDev` | `CLOUDKIT_API_TOKEN_DEV` |
+
+For each environment:
+
 1. In the [CloudKit Console](https://icloud.developer.apple.com/), open the
-   `iCloud.com.bismanautomations.twocents` container in the Production environment, go
-   to **Tokens & Keys** and click **New API Token**.
+   `iCloud.com.bismanautomations.twocents` container, pick the environment, go to
+   **Tokens & Keys** and click **New API Token**.
 2. Name it (for example "Android"). Under **Sign in Callback** choose **URL Redirect**
    and enter `cloudkit-icloud.com.bismanautomations.twocents://signin`. CloudKit only
    accepts `https://` or this `cloudkit-<container>://` form.
@@ -53,16 +63,14 @@ builds keep working.
 4. Put it in `Android/local.properties` (not committed):
 
    ```
-   twocents.cloudkitApiToken=YOUR_API_TOKEN
+   twocents.cloudkitApiToken=YOUR_PRODUCTION_TOKEN
+   twocents.cloudkitApiTokenDev=YOUR_DEVELOPMENT_TOKEN
    ```
 
-   For CI, add it as the repository secret `CLOUDKIT_API_TOKEN`.
+   For CI, add the repository secrets in the table.
 
-Make the token in the **Production** environment. That's where TestFlight and App Store
-builds keep their data, and the app uses Production unless told otherwise. A token only
-works in the environment it was made in, so to test against Development data (Debug
-builds from Xcode) make a second token there and add
-`twocents.cloudkitEnvironment=development` along with it.
+To point a debug build at the real budget in Production, add
+`twocents.debugUsesProduction=true`; it then uses the Production token.
 
 ## Build
 
