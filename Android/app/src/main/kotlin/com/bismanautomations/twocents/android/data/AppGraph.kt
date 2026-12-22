@@ -34,6 +34,15 @@ class Settings(context: Context) {
         get() = prefs.getString("spenderName", "").orEmpty()
         set(value) = prefs.edit().putString("spenderName", value).apply()
 
+    /**
+     * When the person last opened Apple's sign-in page (milliseconds), or 0. The callback is
+     * only accepted shortly after, so another app or page can't sign this phone in to a
+     * different Apple ID by opening the callback link.
+     */
+    var signInStartedAt: Long
+        get() = prefs.getLong("signInStartedAt", 0)
+        set(value) = prefs.edit().putLong("signInStartedAt", value).apply()
+
     /** The budget to show when there's more than one. */
     var selectedBudget: String?
         get() = prefs.getString("selectedBudget", null)

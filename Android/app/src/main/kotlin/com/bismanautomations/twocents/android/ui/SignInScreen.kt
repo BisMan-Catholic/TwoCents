@@ -43,6 +43,13 @@ fun SignInScreen(state: UiState, snackbar: SnackbarHostState, onSignIn: () -> Un
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
             )
+            if (state.environment != "production") {
+                Text(
+                    "Test build: uses the iCloud ${state.environment} environment.",
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

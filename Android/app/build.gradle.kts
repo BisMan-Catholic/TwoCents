@@ -54,6 +54,12 @@ android {
             buildConfigField("String", "CLOUDKIT_ENVIRONMENT", quoted(if (production) "production" else "development"))
             buildConfigField("String", "CLOUDKIT_API_TOKEN", quoted(if (production) productionToken else developmentToken))
         }
+        // A debug build against Production, for trying the real budget without a release key.
+        create("prodDebug") {
+            initWith(getByName("debug"))
+            buildConfigField("String", "CLOUDKIT_ENVIRONMENT", quoted("production"))
+            buildConfigField("String", "CLOUDKIT_API_TOKEN", quoted(productionToken))
+        }
         release {
             buildConfigField("String", "CLOUDKIT_ENVIRONMENT", quoted("production"))
             buildConfigField("String", "CLOUDKIT_API_TOKEN", quoted(productionToken))
