@@ -24,6 +24,7 @@ struct SettingsView: View {
             Form {
                 Section("You") {
                     TextField("Your name", text: $spenderName)
+                    NavigationLink("Tab Order") { TabOrderView() }
                 }
 
                 Section("Budget") {

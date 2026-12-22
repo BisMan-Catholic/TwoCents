@@ -59,6 +59,7 @@ private struct CurrentHousehold<Content: View>: View {
 
 private struct MacGeneralSettings: View {
     @AppStorage(AppConfig.spenderNameKey, store: AppConfig.sharedDefaults) private var spenderName = ""
+    @AppStorage(TabOrder.macKey) private var sidebarOrder = ""
 
     var body: some View {
         Form {
@@ -66,6 +67,12 @@ private struct MacGeneralSettings: View {
                 TextField("Your name", text: $spenderName)
                 Text("Shown next to the expenses you log. Use the same name as on your iPhone.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Sidebar") {
+                LabeledContent("Drag sections in the sidebar to change their order. The order is saved on this Mac.") {
+                    Button("Reset Order") { sidebarOrder = "" }
+                        .disabled(sidebarOrder.isEmpty)
+                }
             }
             CurrentHousehold { household in BudgetNameField(household: household) }
             Section("Budgets") {

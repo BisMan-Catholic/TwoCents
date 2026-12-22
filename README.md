@@ -77,7 +77,7 @@ Turn on only what you want in **Settings → Features**: a monthly plan (budgete
 Get a heads-up when your spouse logs something, when a category hits 80% or goes over, and when the month wraps up.
 
 ### ⌚️ Apple Watch and 💻 Mac
-Check what's left and log an expense from your wrist. On the Mac, see the whole budget in one window, sort and search every expense, and drop a CSV on the window to import it.
+Check what's left and log an expense from your wrist. On the Mac, see the whole budget in one window, sort and search every expense, and drop a CSV on the window to import it. Put the tabs, or the Mac sidebar, in the order you like.
 
 ### 📱 Widgets and quick logging
 See what's left this month on your Home Screen (small, medium, large, and on iOS 27 the tall extra-large size that fills a Home Screen page), in StandBy, or on the Lock Screen. On the Mac, add them to the desktop or Notification Center, including the tall Extra Large Portrait size on macOS 27. Add a **Category** widget for Groceries or Gas, or the **Quick Log** widget to log straight into a category. Tap "+" on a widget, or add the **Log Expense** control to Control Center or the Action button, to jump straight to Add Expense.

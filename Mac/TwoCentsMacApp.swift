@@ -36,6 +36,9 @@ struct TwoCentsMacApp: App {
             }
         }
         .commands {
+            // Two Cents → About Two Cents opens the same About page as Settings → About
+            // (and Settings → About on iPhone), not the standard macOS panel.
+            CommandGroup(replacing: .appInfo) { AboutMenuItem() }
             CommandGroup(after: .newItem) {
                 Button("New Expense") { MacRouter.shared.showAddExpense = true }
                     .keyboardShortcut("n")
@@ -44,9 +47,26 @@ struct TwoCentsMacApp: App {
             }
         }
 
+        Window("About Two Cents", id: AboutMenuItem.windowID) {
+            NavigationStack { AboutView() }
+                .frame(width: 440, height: 640)
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+
         Settings {
             MacSettingsView()
         }
+    }
+}
+
+/// The About Two Cents item in the app menu.
+private struct AboutMenuItem: View {
+    static let windowID = "about"
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("About Two Cents") { openWindow(id: Self.windowID) }
     }
 }
 
