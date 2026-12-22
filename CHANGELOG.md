@@ -56,7 +56,7 @@ All notable changes to Two Cents are documented here.
   - **Tall extra-large widget** (iOS 27 and macOS 27): Budget Left and Quick Log come in the new tall size that fills a page of the iPhone Home Screen, and as Extra Large Portrait on the Mac desktop. Budget Left shows what's left, what each of you spent, Left to Assign and up to 9 categories; Quick Log shows up to 20 category buttons with what's left in each.
 - **Apple Watch app**: see what's left this month and log an expense from your wrist.
 - **Sync Now** in Settings → iCloud Sync (on the Mac, the iCloud Sync tab): saves any unsaved changes and asks iCloud to check right away, then shows when Two Cents last synced, or the error iCloud reported. iCloud still decides exactly when a sync runs.
-- **About** page in Settings: the version and build, help, what's new, report a problem (with the version filled in), rate the app, tell a friend, and the privacy policy.
+- **About** page in Settings: the version and build, help, what's new, report a problem (with the version filled in), rate the app, tell a friend, and the privacy policy. On the Mac it's the About tab in Settings, and Two Cents → About Two Cents opens the same page.
 - Links like `twocents://tab/reports` open a specific tab (used by the App Store's custom product pages).
 - **Apple Card import with FinanceKit** (when Apple enables it for Two Cents): read Apple Card, Apple Cash and Savings purchases straight from Wallet, with no CSV to export, and review them before they're added.
 
