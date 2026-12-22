@@ -1,0 +1,31 @@
+# Repo-specific: Two Cents ships its Apple and Android apps in one release, so their versions must match.
+# One release ships every app, so they share a version: ckVersionName in
+# Android/gradle.properties must equal MARKETING_VERSION in project.yml.
+name: Versions
+
+on:
+  push:
+    branches: [main]
+    paths: [project.yml, Android/gradle.properties, .github/workflows/versions.yml]
+  pull_request:
+    paths: [project.yml, Android/gradle.properties, .github/workflows/versions.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  match:
+    name: Apple and Android versions match
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare MARKETING_VERSION and ckVersionName
+        run: |
+          apple=$(sed -nE 's/^[[:space:]]+MARKETING_VERSION:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' project.yml | head -1)
+          android=$(sed -n 's/^ckVersionName=//p' Android/gradle.properties)
+          if [ "$apple" != "$android" ]; then
+            echo "::error::MARKETING_VERSION ($apple) and ckVersionName ($android) differ. Bump both in the release commit."
+            exit 1
+          fi
+          echo "Both apps are version $apple."

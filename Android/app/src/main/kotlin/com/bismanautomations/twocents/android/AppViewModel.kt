@@ -39,16 +39,29 @@ data class UiState(
     }
 }
 
-class AppViewModel(private val graph: AppGraph) : ViewModel() {
+/**
+ * [storeScreenshots] shows [StoreScreenshotData]'s made-up budget instead of iCloud (debug builds
+ * only, for the Google Play listing screenshots): nothing is read from or written to iCloud.
+ */
+class AppViewModel(private val graph: AppGraph, private val storeScreenshots: Boolean = false) : ViewModel() {
     private val _state = MutableStateFlow(
-        UiState(
-            configured = graph.config.isConfigured,
-            signedIn = graph.client.isSignedIn,
-            spenderName = graph.settings.spenderName,
-            selectedKey = graph.settings.selectedBudget,
-            environment = graph.config.environment,
-            budgets = graph.sync.budgets.value,
-        ),
+        if (storeScreenshots) {
+            UiState(
+                configured = true,
+                signedIn = true,
+                spenderName = StoreScreenshotData.SPENDER,
+                budgets = listOf(StoreScreenshotData.budget()),
+            )
+        } else {
+            UiState(
+                configured = graph.config.isConfigured,
+                signedIn = graph.client.isSignedIn,
+                spenderName = graph.settings.spenderName,
+                selectedKey = graph.settings.selectedBudget,
+                environment = graph.config.environment,
+                budgets = graph.sync.budgets.value,
+            )
+        },
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -59,14 +72,16 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
     val math = BudgetMath()
 
     init {
-        viewModelScope.launch {
-            graph.sync.budgets.collect { budgets -> _state.update { it.copy(budgets = budgets) } }
+        if (!storeScreenshots) {
+            viewModelScope.launch {
+                graph.sync.budgets.collect { budgets -> _state.update { it.copy(budgets = budgets) } }
+            }
+            if (graph.client.isSignedIn) refresh()
         }
-        if (graph.client.isSignedIn) refresh()
     }
 
     fun startSignIn() {
-        if (!graph.config.isConfigured) return
+        if (storeScreenshots || !graph.config.isConfigured) return
         viewModelScope.launch {
             _state.update { it.copy(signingIn = true, message = null) }
             try {
@@ -83,6 +98,7 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
 
     /** Apple's page sent the person back with (or without) a token. */
     fun completeSignIn(callbackURL: String) {
+        if (storeScreenshots) return
         val started = graph.settings.signInStartedAt
         graph.settings.signInStartedAt = 0
         if (started == 0L || System.currentTimeMillis() - started > SIGN_IN_WINDOW_MS) {
@@ -98,7 +114,7 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun refresh() {
-        if (_state.value.syncing) return
+        if (storeScreenshots || _state.value.syncing) return
         viewModelScope.launch {
             _state.update { it.copy(syncing = true) }
             try {
@@ -113,6 +129,7 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun signOut() {
+        if (storeScreenshots) return
         graph.client.signOut()
         graph.sync.clear()
         _state.update { it.copy(signedIn = false, budgets = emptyList(), message = null) }
@@ -120,12 +137,12 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
 
     fun selectBudget(budget: Budget) {
         val key = UiState.key(budget)
-        graph.settings.selectedBudget = key
+        if (!storeScreenshots) graph.settings.selectedBudget = key
         _state.update { it.copy(selectedKey = key) }
     }
 
     fun setSpenderName(name: String) {
-        graph.settings.spenderName = name
+        if (!storeScreenshots) graph.settings.spenderName = name
         _state.update { it.copy(spenderName = name) }
     }
 
@@ -135,6 +152,7 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
 
     /** Saves an expense; calls [done] once iCloud has it. */
     fun saveExpense(draft: ExpenseDraft, existing: Expense?, done: () -> Unit) {
+        if (storeScreenshots) return done()
         val budget = _state.value.budget ?: return
         viewModelScope.launch {
             _state.update { it.copy(syncing = true) }
@@ -150,6 +168,7 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
     }
 
     fun deleteExpense(expense: Expense, done: () -> Unit) {
+        if (storeScreenshots) return done()
         val budget = _state.value.budget ?: return
         viewModelScope.launch {
             _state.update { it.copy(syncing = true) }

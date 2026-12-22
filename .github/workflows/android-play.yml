@@ -1,0 +1,27 @@
+# Uploads the Android app to Google Play's internal track as a draft.
+# One release ships every app: publishing the draft release creates the
+# v<version> tag, which runs TestFlight (testflight.yml) and this workflow.
+# The release check wants ckVersionName in Android/gradle.properties to match
+# the tag (Versions keeps it equal to MARKETING_VERSION in project.yml) and a
+# dated section for it in the top-level CHANGELOG.md.
+name: Google Play
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    uses: BisMan-Catholic/.github/.github/workflows/android-play.yml@main
+    with:
+      working-directory: Android
+      changelog: ../CHANGELOG.md
+      # The release bundle compiles in the Production CloudKit API token from the
+      # CLOUDKIT_API_TOKEN repository secret (the one the Build workflow uses), so the
+      # app can sign in to iCloud.
+      gradle-property-secrets: CLOUDKIT_API_TOKEN
+    secrets: inherit

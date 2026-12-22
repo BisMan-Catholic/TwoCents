@@ -66,9 +66,9 @@ Once Apple approves the request for the app's bundle ID:
 
 Releases follow the shared steps in [BisMan-Catholic/.github](https://github.com/BisMan-Catholic/.github#releases):
 
-1. On the release branch, update `MARKETING_VERSION` in `project.yml` and date the `## [X.Y.Z] - YYYY-MM-DD` section in `CHANGELOG.md`, with its link at the bottom.
+1. On the release branch, update `MARKETING_VERSION` in `project.yml` and `ckVersionName` in `Android/gradle.properties` to the same version (the **Versions** workflow checks they match), and date the `## [X.Y.Z] - YYYY-MM-DD` section in `CHANGELOG.md`, with its link at the bottom.
 2. **Merge the release branch to main.** **Draft Release** creates or refreshes the draft `vX.Y.Z`, whose notes are just that version's CHANGELOG section and a **Full Changelog** link.
-3. **Review the draft and publish it.** Publishing creates the tag. **TestFlight** checks the tag against `project.yml` and the CHANGELOG, uploads the iPhone app (with the Apple Watch app inside) and the Mac app, then runs **Screenshots**.
+3. **Review the draft and publish it.** Publishing creates the tag. **TestFlight** checks the tag against `project.yml` and the CHANGELOG, uploads the iPhone app (with the Apple Watch app inside) and the Mac app, then runs **Screenshots**. The same tag runs **Google Play**, which uploads the Android app (see below).
 4. Test in TestFlight, then run **App Store Release** with the version (and the build number, if not the latest). It submits the iPhone app by default; pick **all** or **macOS** to submit the Mac app too.
 
 Builds from a release branch before it merges: run **TestFlight** by hand from **Actions → TestFlight → Run workflow** on that branch. **Screenshots** can also be run by hand on any branch (untick **upload** to only capture them).
@@ -93,6 +93,20 @@ To capture screenshots without uploading them, run the Screenshots workflow by h
 ## Custom product pages
 
 Four extra product pages (iMessage, Faith and Giving, Apple Card Import, Goals and Reports) can be created once the app is live. See [CUSTOM_PRODUCT_PAGES.md](CUSTOM_PRODUCT_PAGES.md).
+
+## Android and Google Play
+
+The Android app (`Android/`, application ID `com.bismanautomations.twocents`) ships with the same version and tag as the Apple apps. Two workflows call the shared ones in BisMan-Catholic/.github:
+
+- **Google Play** (`android-play.yml`) runs on every `v*` tag, or by hand. It checks that the tag matches `ckVersionName` and has a dated CHANGELOG section and is on `main`, builds the release bundle signed with the upload key, keeps it on the run for 30 days, and uploads it to the **internal testing** track as a draft. Moving a build to closed testing or production is done in Play Console.
+- **Google Play assets** (`android-play-assets.yml`), run by hand, makes the 512 px icon, the 1024×500 feature graphic and phone, 7-inch tablet, 10-inch tablet and foldable screenshots, and attaches them to the run. It never uploads; drag them into Play Console's store listing. The screenshots come from `PlayStoreScreenshotsTest`, which opens a debug build on a made-up budget (`StoreScreenshotData.kt`, no iCloud). The scripts it runs are in `Android/scripts/`.
+
+One-time setup:
+
+1. The organization secrets `PLAY_UPLOAD_KEYSTORE`, `PLAY_UPLOAD_KEYSTORE_PASSWORD`, `PLAY_UPLOAD_KEY_ALIAS`, `PLAY_UPLOAD_KEY_PASSWORD` and `PLAY_SERVICE_ACCOUNT_JSON` (see BisMan-Catholic/.github). In Play Console, give the service account release access to Two Cents.
+2. The repository secret **`CLOUDKIT_API_TOKEN`** (the Production CloudKit API token, already used by the Build workflow). **Google Play** passes it to the release build, which compiles it in so the app can sign in to iCloud. If it's missing, the run warns about it and the uploaded app can't sign in.
+3. Create the app in Play Console with the package name `com.bismanautomations.twocents` and Play App Signing on, and upload the first bundle by hand (Google Play doesn't accept the first one from the API). Download it from a **Google Play** run by hand (the run's upload step fails until the app exists), or build it with the upload key. Later bundles go up from the workflow.
+4. Before the first release to testers, fill in the store listing, the Data safety form (the app sends the budget only to the person's own iCloud) and the content rating.
 
 ## Before the first submission
 

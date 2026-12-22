@@ -91,8 +91,22 @@ Or open `Android/` in Android Studio. The **Build** workflow's Android job (the 
 `android-build.yml` in BisMan-Catholic/.github) runs the unit tests and lint, and builds a
 debug APK and an unsigned release bundle, on every push and pull request that touches
 `Android/`.
-The version is `ckVersionName` in `gradle.properties`; CI sets the version code to the run
-number.
+The version is `ckVersionName` in `gradle.properties`, the same as `MARKETING_VERSION` in
+`project.yml` (the **Versions** workflow checks); CI sets the version code to the run number.
+
+## Google Play
+
+Publishing a release (the `vX.Y.Z` tag) runs **Google Play**, which uploads a signed release
+bundle to the internal testing track as a draft. **Google Play assets**, run by hand, makes
+the listing's icon, feature graphic and screenshots from a made-up budget
+(`StoreScreenshotData.kt`, opened by `PlayStoreScreenshotsTest` in debug builds only) and
+attaches them to the run. The release build gets its CloudKit token from the
+`CLOUDKIT_API_TOKEN` secret. The setup is in [docs/RELEASING.md](../docs/RELEASING.md#android-and-google-play).
+
+To make the screenshots on your own emulator, start one and run
+`bash scripts/capture_play_store_screenshots.sh` (it needs the `android` command-line tool
+from the Android SDK and Python with Pillow); `scripts/generate_play_store_graphics.py`
+makes the icon and feature graphic.
 
 ## Notes
 

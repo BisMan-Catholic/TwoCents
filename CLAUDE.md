@@ -21,7 +21,9 @@ anything.
   Development for deploying to Production. `scripts/create_custom_product_pages.py`:
   the repo-specific Custom Product Pages workflow. The iMessage screenshots are
   uploaded by the shared Screenshots workflow (`imessage-screenshots: true`).
-- `docs/RELEASING.md`: Two Cents' own release setup. `README.md` is user
+- `Android/`: the Android app (Gradle). `Android/scripts/` makes the Google Play
+  listing assets for the **Google Play assets** workflow.
+- `docs/RELEASING.md`: Two Cents' own release setup, Google Play included. `README.md` is user
   documentation; `CHANGELOG.md` the release history; `PRIVACY.md` the
   privacy policy (mirrored on bisman-catholic.github.io).
 

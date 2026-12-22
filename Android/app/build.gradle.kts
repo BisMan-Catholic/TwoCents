@@ -43,6 +43,8 @@ android {
         targetSdk = 36
         versionCode = providers.gradleProperty("ckVersionCode").get().toInt()
         versionName = providers.gradleProperty("ckVersionName").get()
+        // Runs PlayStoreScreenshotsTest for the Google Play assets workflow.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "CLOUDKIT_CONTAINER", quoted(cloudKitContainer))
         // Apple sends the sign-in back to cloudkit-<container, lowercased>://
@@ -111,4 +113,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coroutines.android)
     debugImplementation(libs.compose.ui.tooling)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }

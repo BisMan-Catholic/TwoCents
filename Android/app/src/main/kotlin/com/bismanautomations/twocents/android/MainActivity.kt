@@ -24,9 +24,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val graph = (application as TwoCentsApplication).graph
+        val storeScreenshots = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_STORE_SCREENSHOTS, false)
         viewModel = ViewModelProvider(
             this,
-            viewModelFactory { initializer { AppViewModel(graph) } },
+            viewModelFactory { initializer { AppViewModel(graph, storeScreenshots) } },
         )[AppViewModel::class.java]
 
         lifecycleScope.launch {
@@ -36,7 +37,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (savedInstanceState == null) handleCallback(intent)
+        if (savedInstanceState == null && !storeScreenshots) handleCallback(intent)
 
         setContent {
             TwoCentsTheme {
@@ -58,5 +59,10 @@ class MainActivity : ComponentActivity() {
         viewModel.completeSignIn(data.toString())
         // Don't handle the same callback again after a configuration change.
         setIntent(Intent(this, MainActivity::class.java))
+    }
+
+    companion object {
+        /** Opens the made-up budget for the Google Play screenshots (debug builds only). */
+        const val EXTRA_STORE_SCREENSHOTS = "com.bismanautomations.twocents.STORE_SCREENSHOTS"
     }
 }
