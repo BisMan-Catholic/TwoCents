@@ -22,12 +22,35 @@ import hashlib
 import json
 import os
 import sys
+import time
 
+import jwt
 import requests
 from PIL import Image
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from upload_imessage_screenshots import call  # noqa: E402  (shared JWT + request helper)
+API = "https://api.appstoreconnect.apple.com/v1"
+
+
+def token():
+    now = int(time.time())
+    return jwt.encode(
+        {"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 15 * 60, "aud": "appstoreconnect-v1"},
+        os.environ["ASC_KEY_P8"],
+        algorithm="ES256",
+        headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"},
+    )
+
+
+SESSION = requests.Session()
+
+
+def call(method, path, **kwargs):
+    url = path if path.startswith("http") else API + path
+    SESSION.headers["Authorization"] = f"Bearer {token()}"
+    response = SESSION.request(method, url, timeout=60, **kwargs)
+    if response.status_code >= 400:
+        sys.exit(f"{method} {path} failed ({response.status_code}): {response.text[:800]}")
+    return response.json() if response.content else {}
 
 LOCALE = "en-US"
 # Portrait (width, height) → App Store display type. Pages show the same sizes as the

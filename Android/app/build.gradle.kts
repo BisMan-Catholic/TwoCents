@@ -40,12 +40,25 @@ android {
         applicationId = "com.bismanautomations.twocents"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("ckVersionCode").get().toInt()
+        versionName = providers.gradleProperty("ckVersionName").get()
 
         buildConfigField("String", "CLOUDKIT_CONTAINER", quoted(cloudKitContainer))
         // Apple sends the sign-in back to cloudkit-<container, lowercased>://
         manifestPlaceholders["cloudkitScheme"] = "cloudkit-" + cloudKitContainer.lowercase()
+    }
+
+    signingConfigs {
+        // CI passes the upload key through environment variables; local builds stay unsigned or debug-signed.
+        val keystore = System.getenv("CK_UPLOAD_KEYSTORE")
+        if (keystore != null) {
+            create("upload") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("CK_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("CK_UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("CK_UPLOAD_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -65,6 +78,7 @@ android {
             buildConfigField("String", "CLOUDKIT_API_TOKEN", quoted(productionToken))
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
         }
     }
 

@@ -80,7 +80,7 @@ After every TestFlight upload, the **Screenshots** workflow runs (you can also r
 - **App:** Budget, Activity, People, Add Expense
 - **iMessage:** the real Two Cents Messages views shown inside a Messages-style conversation
 
-The images are attached to the workflow run as **app-store-screenshots-X.Y.Z**, then uploaded to App Store Connect with `fastlane upload_screenshots`, replacing the previous set. The iMessage screenshots are uploaded afterwards by `scripts/upload_imessage_screenshots.py`, since deliver doesn't know their sizes. A screenshot problem never fails the TestFlight run. If the upload step fails (for example, fastlane doesn't support a new screen size yet), download the artifact and drag the images into App Store Connect.
+The images are attached to the workflow run as **app-store-screenshots-X.Y.Z**, then uploaded to App Store Connect with `fastlane upload_screenshots`, replacing the previous set. The iMessage screenshots are uploaded afterwards by the shared Screenshots workflow (`imessage-screenshots: true`), since deliver doesn't know their sizes. A screenshot problem never fails the TestFlight run. If the upload step fails (for example, fastlane doesn't support a new screen size yet), download the artifact and drag the images into App Store Connect.
 
 To change the demo data, edit `Shared/ScreenshotMode.swift`. To change which screens are captured, edit `UITests/ScreenshotTests.swift`.
 
