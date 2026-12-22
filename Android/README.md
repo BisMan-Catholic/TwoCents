@@ -44,8 +44,8 @@ builds keep working.
 ## Setup (once)
 
 1. In the [CloudKit Console](https://icloud.developer.apple.com/), open the
-   `iCloud.com.bismanautomations.twocents` container, go to **Tokens & Keys** and click
-   **New API Token**.
+   `iCloud.com.bismanautomations.twocents` container in the Production environment, go
+   to **Tokens & Keys** and click **New API Token**.
 2. Name it (for example "Android"). Under **Sign in Callback** choose **URL Redirect**
    and enter `cloudkit-icloud.com.bismanautomations.twocents://signin`. CloudKit only
    accepts `https://` or this `cloudkit-<container>://` form.
@@ -58,9 +58,11 @@ builds keep working.
 
    For CI, add it as the repository secret `CLOUDKIT_API_TOKEN`.
 
-The app uses the **Production** environment, where TestFlight and App Store builds keep
-their data. To test against Development data (Debug builds from Xcode), add
-`twocents.cloudkitEnvironment=development`.
+Make the token in the **Production** environment. That's where TestFlight and App Store
+builds keep their data, and the app uses Production unless told otherwise. A token only
+works in the environment it was made in, so to test against Development data (Debug
+builds from Xcode) make a second token there and add
+`twocents.cloudkitEnvironment=development` along with it.
 
 ## Build
 
