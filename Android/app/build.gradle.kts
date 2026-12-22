@@ -25,7 +25,12 @@ fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\
 
 android {
     namespace = "com.bismanautomations.twocents.android"
-    compileSdk = 37
+    // Compose 1.13 and AndroidX need API 37.1 or later to compile against.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.bismanautomations.twocents"
