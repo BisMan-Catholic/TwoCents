@@ -135,11 +135,24 @@ private struct MacMainView: View {
     @ObservedObject private var router = MacRouter.shared
     @State private var section: MacSection? = .budget
     @State private var month = Date.now
+    /// Drag sections in the sidebar to reorder them; saved on this Mac.
+    @AppStorage(TabOrder.macKey) private var sidebarOrder = ""
 
     var body: some View {
+        let order = TabOrder.ordered(sidebarOrder, as: MacSection.self)
+        let visible = order.filter { $0.feature.map(household.isEnabled) ?? true }
         NavigationSplitView {
-            List(MacSection.allCases.filter { $0.feature.map(household.isEnabled) ?? true }, selection: $section) { item in
-                Label(item.rawValue, systemImage: item.icon).tag(item)
+            List(selection: $section) {
+                ForEach(visible) { item in
+                    Label(item.rawValue, systemImage: item.icon).tag(item)
+                        .contextMenu {
+                            Button("Reset Sidebar Order") { sidebarOrder = "" }
+                                .disabled(sidebarOrder.isEmpty)
+                        }
+                }
+                .onMove { source, destination in
+                    sidebarOrder = TabOrder.encode(TabOrder.move(order, visible: visible, fromOffsets: source, toOffset: destination))
+                }
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
             .safeAreaInset(edge: .bottom) {

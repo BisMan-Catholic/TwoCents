@@ -40,8 +40,28 @@ final class AppRouter: ObservableObject {
     }
 }
 
-enum AppTab: String, Hashable {
+enum AppTab: String, Hashable, CaseIterable {
     case budget, activity, people, reports, settings
+
+    var title: String {
+        switch self {
+        case .budget: "Budget"
+        case .activity: "Activity"
+        case .people: "People"
+        case .reports: "Reports"
+        case .settings: "Settings"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .budget: "chart.pie.fill"
+        case .activity: "list.bullet.rectangle"
+        case .people: "person.2.fill"
+        case .reports: "chart.bar.xaxis"
+        case .settings: "gearshape.fill"
+        }
+    }
 }
 
 struct RootView: View {
@@ -111,23 +131,13 @@ struct MainTabView: View {
     @ObservedObject var household: Household
     @State private var showingAdd = false
     @ObservedObject private var router = AppRouter.shared
+    /// Set in Settings → Tab Order.
+    @AppStorage(TabOrder.iOSKey) private var tabOrder = ""
 
     var body: some View {
         TabView(selection: $router.tab) {
-            Tab("Budget", systemImage: "chart.pie.fill", value: AppTab.budget) {
-                BudgetView(household: household, showingAdd: $showingAdd)
-            }
-            Tab("Activity", systemImage: "list.bullet.rectangle", value: AppTab.activity) {
-                ActivityView(household: household, showingAdd: $showingAdd)
-            }
-            Tab("People", systemImage: "person.2.fill", value: AppTab.people) {
-                PeopleView(household: household)
-            }
-            Tab("Reports", systemImage: "chart.bar.xaxis", value: AppTab.reports) {
-                NavigationStack { ReportsView(household: household) }
-            }
-            Tab("Settings", systemImage: "gearshape.fill", value: AppTab.settings) {
-                SettingsView(household: household)
+            ForEach(TabOrder.ordered(tabOrder, as: AppTab.self), id: \.self) { tab in
+                Tab(tab.title, systemImage: tab.icon, value: tab) { content(for: tab) }
             }
         }
         .sheet(isPresented: $showingAdd) {
@@ -147,6 +157,44 @@ struct MainTabView: View {
             await BudgetNotifier.requestAuthorizationIfNeeded()
             await AppleCardImporter.checkInBackground()
         }
+    }
+
+    @ViewBuilder
+    private func content(for tab: AppTab) -> some View {
+        switch tab {
+        case .budget: BudgetView(household: household, showingAdd: $showingAdd)
+        case .activity: ActivityView(household: household, showingAdd: $showingAdd)
+        case .people: PeopleView(household: household)
+        case .reports: NavigationStack { ReportsView(household: household) }
+        case .settings: SettingsView(household: household)
+        }
+    }
+}
+
+/// Settings → Tab Order: drag the tabs into the order you want. Saved on this device.
+struct TabOrderView: View {
+    @AppStorage(TabOrder.iOSKey) private var tabOrder = ""
+
+    var body: some View {
+        let order = TabOrder.ordered(tabOrder, as: AppTab.self)
+        List {
+            Section {
+                ForEach(order, id: \.self) { tab in
+                    Label(tab.title, systemImage: tab.icon)
+                }
+                .onMove { source, destination in
+                    tabOrder = TabOrder.encode(TabOrder.move(order, visible: order, fromOffsets: source, toOffset: destination))
+                }
+            } footer: {
+                Text("Drag the tabs into the order you want along the bottom of the screen. The order is saved on this device.")
+            }
+            Section {
+                Button("Reset to Default Order") { tabOrder = "" }
+                    .disabled(order == AppTab.allCases)
+            }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle("Tab Order")
     }
 }
 

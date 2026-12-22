@@ -244,6 +244,7 @@ targets:
       - Tests/MonthReviewTests.swift
       - Tests/SubscriptionFinderTests.swift
       - Tests/ReportPeriodTests.swift
+      - Tests/TabOrderTests.swift
       - path: Tests/Fixtures
         buildPhase: resources
     settings:
