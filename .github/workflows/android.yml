@@ -1,0 +1,48 @@
+# Repo-specific: the Android app (Android/) is a Gradle project, which the shared
+# Apple workflows don't build.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: ["Android/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["Android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: Android
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      # Unit tests for the iCloud client, sync and budget math, then a debug build.
+      # The CloudKit API token comes from a repository secret when there is one; without
+      # it the app builds and shows a "no API token" screen.
+      - name: Test and build
+        env:
+          CLOUDKIT_API_TOKEN: ${{ secrets.CLOUDKIT_API_TOKEN }}
+        run: ./gradlew --no-daemon :core:test :app:assembleDebug :app:lintDebug
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-debug
+          path: |
+            Android/app/build/outputs/apk/debug/*.apk
+            Android/app/build/reports/lint-results-debug.html
+            Android/core/build/reports/tests/
+          if-no-files-found: ignore
