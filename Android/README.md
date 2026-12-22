@@ -69,8 +69,15 @@ For each environment:
 
    For CI, add the repository secrets in the table.
 
-To point a debug build at the real budget in Production, add
-`twocents.debugUsesProduction=true`; it then uses the Production token.
+To try the real budget without a release key, build `prodDebug`
+(`./gradlew :app:assembleProdDebug`), a debug build that uses Production and its token.
+The Android check uploads both APKs. (`twocents.debugUsesProduction=true` points the plain
+debug build at Production too.)
+
+If Apple's page says **Authentication Error**, check the token for that environment in the
+CloudKit Console: it must be made with that environment selected, its Sign in Callback
+must be URL Redirect to `cloudkit-icloud.com.bismanautomations.twocents://signin`, and
+Allowed Origins must not leave the app out.
 
 ## Build
 

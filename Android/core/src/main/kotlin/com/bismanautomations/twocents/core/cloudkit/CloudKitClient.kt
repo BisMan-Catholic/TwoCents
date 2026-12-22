@@ -231,7 +231,8 @@ class CloudKitClient(
                 ?: callbackURL.substringAfter('?', "").substringBefore('#')
             return query.split('&')
                 .map { it.split('=', limit = 2) }
-                .firstOrNull { it.size == 2 && it[0] == "ckWebAuthToken" }
+                // Apple has also been seen sending the token as ckSession.
+                .let { pairs -> pairs.firstOrNull { it.size == 2 && it[0] == "ckWebAuthToken" } ?: pairs.firstOrNull { it.size == 2 && it[0] == "ckSession" } }
                 // A bare + in the token is a plus sign, not a space.
                 ?.let { URLDecoder.decode(it[1].replace("+", "%2B"), Charsets.UTF_8) }
                 ?.takeIf { it.isNotBlank() }

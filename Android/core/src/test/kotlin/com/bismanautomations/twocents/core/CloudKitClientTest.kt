@@ -75,6 +75,7 @@ class CloudKitClientTest {
         assertFalse(client.completeSignIn("cloudkit-icloud.com.example.app://?error=cancelled"))
         assertTrue(client.completeSignIn("cloudkit-icloud.com.example.app://cb?ckWebAuthToken=ab+c%2Fd%3D"))
         assertEquals("ab+c/d=", tokens.webAuthToken)
+        assertEquals("s1", CloudKitClient.tokenFromCallback("cloudkit-icloud.com.example.app://signin?ckSession=s1"))
     }
 
     @Test

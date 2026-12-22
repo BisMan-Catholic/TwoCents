@@ -70,7 +70,9 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
         viewModelScope.launch {
             _state.update { it.copy(signingIn = true, message = null) }
             try {
-                _openUrl.send(graph.client.signInURL())
+                val url = graph.client.signInURL()
+                graph.settings.signInStartedAt = System.currentTimeMillis()
+                _openUrl.send(url)
             } catch (e: IOException) {
                 _state.update { it.copy(message = describe(e)) }
             } finally {
@@ -81,8 +83,14 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
 
     /** Apple's page sent the person back with (or without) a token. */
     fun completeSignIn(callbackURL: String) {
+        val started = graph.settings.signInStartedAt
+        graph.settings.signInStartedAt = 0
+        if (started == 0L || System.currentTimeMillis() - started > SIGN_IN_WINDOW_MS) {
+            // A callback nobody asked for: ignore it.
+            return
+        }
         if (!graph.client.completeSignIn(callbackURL)) {
-            _state.update { it.copy(message = "Sign-in was cancelled.") }
+            _state.update { it.copy(message = "Apple didn't finish the sign-in. Try again.") }
             return
         }
         _state.update { it.copy(signedIn = true, message = null) }
@@ -154,6 +162,10 @@ class AppViewModel(private val graph: AppGraph) : ViewModel() {
                 _state.update { it.copy(syncing = false) }
             }
         }
+    }
+
+    private companion object {
+        const val SIGN_IN_WINDOW_MS = 15 * 60 * 1000L
     }
 
     private fun handle(e: IOException) {

@@ -37,7 +37,7 @@ jobs:
         env:
           CLOUDKIT_API_TOKEN: ${{ secrets.CLOUDKIT_API_TOKEN }}
           CLOUDKIT_API_TOKEN_DEV: ${{ secrets.CLOUDKIT_API_TOKEN_DEV }}
-        run: ./gradlew --no-daemon :core:test :app:assembleDebug :app:lintDebug
+        run: ./gradlew --no-daemon :core:test :app:assembleDebug :app:assembleProdDebug :app:lintDebug
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -45,6 +45,7 @@ jobs:
           name: android-debug
           path: |
             Android/app/build/outputs/apk/debug/*.apk
+            Android/app/build/outputs/apk/prodDebug/*.apk
             Android/app/build/reports/lint-results-debug.html
             Android/core/build/reports/tests/
           if-no-files-found: ignore
