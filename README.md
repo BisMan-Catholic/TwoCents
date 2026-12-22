@@ -62,7 +62,7 @@ Save up for Christmas, a vacation or car repairs, a little each month, and watch
 Mark a category as giving, and set its limit as a percentage of income, like a 10% tithe. Reports adds up the year's giving for tax time.
 
 ### 📊 Reports
-A year at a glance: spending by month, totals by category with month-over-month change, and export to CSV or PDF.
+See spending for a day, week, month, quarter, half year or year: a chart by day, week or month, totals by category with the change from the period before, and export to CSV or PDF.
 
 ### 🧾 Receipts, splits and tags
 Snap a photo of the receipt, split one Target run between Groceries and Household, tag expenses like #vacation, and search or filter everything on the Activity tab.

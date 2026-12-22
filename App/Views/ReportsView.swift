@@ -2,115 +2,142 @@ import SwiftUI
 import Charts
 import CoreData
 
-/// A year of spending: a month-by-month chart, totals by category, month-over-month
-/// change, the year's giving, and CSV / PDF export.
+/// Spending for a day, week, month, quarter, half year or year: a chart split into days,
+/// weeks or months, totals by category with the change from the period before, giving,
+/// and CSV / PDF export.
 struct ReportsView: View {
     let household: Household
-    @State private var year = Calendar.current.component(.year, from: .now)
+    @AppStorage("reportsPeriod") private var period: ReportPeriod = .year
+    /// A date inside the period on screen. Today until Previous or Next moves it.
+    @State private var anchor = Date.now
 
     var body: some View {
-        YearReport(household: household, year: year)
-            .id(year)
+        let interval = period.interval(containing: anchor)
+        PeriodReport(household: household, period: $period, interval: interval)
+            .id("\(period.rawValue)-\(interval.start.timeIntervalSinceReferenceDate)")
             .navigationTitle("Reports")
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 12) {
-                        Button { year -= 1 } label: { Image(systemName: "chevron.left") }
-                            .accessibilityLabel("Previous year")
-                        Text(String(year)).font(.headline).monospacedDigit()
-                        Button { year += 1 } label: { Image(systemName: "chevron.right") }
-                            .accessibilityLabel("Next year")
-                            .disabled(year >= Calendar.current.component(.year, from: .now))
+                        Button { anchor = period.moving(anchor, by: -1) } label: { Image(systemName: "chevron.left") }
+                            .accessibilityLabel("Previous \(period.noun)")
+                        Text(period.title(for: interval)).font(.headline).monospacedDigit().lineLimit(1)
+                        Button { anchor = period.moving(anchor, by: 1) } label: { Image(systemName: "chevron.right") }
+                            .accessibilityLabel("Next \(period.noun)")
+                            .disabled(!period.hasNext(after: interval))
                     }
                 }
+            }
+            .onAppear {
+                // Screenshots always show the year, whatever was picked last on that device.
+                if ScreenshotMode.isActive { period = .year; anchor = .now }
             }
     }
 }
 
 @MainActor
 struct ReportData {
-    struct MonthTotal: Identifiable {
-        let month: Date
+    struct Bucket: Identifiable {
+        let start: Date
         let spent: Int64
         let income: Int64
-        var id: Date { month }
+        var id: Date { start }
     }
     struct CategoryTotal: Identifiable {
         let id: String
         let name: String
         let emoji: String
         let total: Int64
-        let thisMonth: Int64
-        let lastMonth: Int64
+        /// Spending in the comparison's current window (the whole period once it's over).
+        let thisWindow: Int64
+        /// Spending in the same stretch of the period before.
+        let lastWindow: Int64
         let isGiving: Bool
     }
 
-    let year: Int
-    let months: [MonthTotal]
+    let period: ReportPeriod
+    let interval: DateInterval
+    let title: String
+    let comparison: ReportPeriod.Comparison
+    /// The chart's bars. Empty for a single day.
+    let buckets: [Bucket]
     let categories: [CategoryTotal]
+    /// Expenses in the period, without the period before.
     let expenses: [Expense]
+    let totalSpent: Int64
+    let totalIncome: Int64
+    let averageBucket: Int64
     let givingTotal: Int64
-    /// Year totals by card, biggest first. Expenses without a card are left out.
+    /// Period totals by card, biggest first. Expenses without a card are left out.
     let byCard: [(card: String, total: Int64)]
 
-    var totalSpent: Int64 { months.reduce(0) { $0 + $1.spent } }
-    var totalIncome: Int64 { months.reduce(0) { $0 + $1.income } }
-    var averageMonth: Int64 {
-        let active = months.filter { $0.spent > 0 }.count
-        return active == 0 ? 0 : totalSpent / Int64(active)
-    }
+    /// The income line goes on month bars only; on days and weeks paychecks are spikes.
+    var showsIncomeLine: Bool { totalIncome > 0 && period.bucketUnit == .month }
 
-    init(year: Int, expenses: [Expense], incomes: [Income], calendar: Calendar = .current, now: Date = .now) {
-        self.year = year
-        self.expenses = expenses
-        let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? now
-        var spentByMonth: [Date: Int64] = [:]
-        var incomeByMonth: [Date: Int64] = [:]
-        for expense in expenses {
-            guard let date = expense.date else { continue }
-            spentByMonth[BudgetStore.monthInterval(for: date, calendar: calendar).start, default: 0] += expense.amountCents
-        }
-        for income in incomes {
-            guard let date = income.date else { continue }
-            incomeByMonth[BudgetStore.monthInterval(for: date, calendar: calendar).start, default: 0] += income.amountCents
-        }
-        months = (0..<12).compactMap { offset in
-            guard let month = calendar.date(byAdding: .month, value: offset, to: start) else { return nil }
-            return MonthTotal(month: month, spent: spentByMonth[month] ?? 0, income: incomeByMonth[month] ?? 0)
-        }
+    /// `expenses` may include the period before (for the arrows); `incomes` may too.
+    init(period: ReportPeriod, interval: DateInterval, expenses: [Expense], incomes: [Income],
+         calendar: Calendar = .current, now: Date = .now) {
+        self.period = period
+        self.interval = interval
+        title = period.title(for: interval, now: now, calendar: calendar)
+        let comparison = period.comparison(for: interval, now: now, calendar: calendar)
+        self.comparison = comparison
 
-        // "This month" is the current month for this year, or December for past years.
-        let reference = calendar.component(.year, from: now) == year
-            ? BudgetStore.monthInterval(for: now, calendar: calendar).start
-            : calendar.date(byAdding: .month, value: 11, to: start) ?? start
-        let previous = calendar.date(byAdding: .month, value: -1, to: reference) ?? reference
+        func inside(_ date: Date?, _ range: DateInterval) -> Bool {
+            guard let date else { return false }
+            return date >= range.start && date < range.end
+        }
+        let current = expenses.filter { inside($0.date, interval) }
+        let currentIncome = incomes.filter { inside($0.date, interval) }
+        self.expenses = current
+        totalSpent = current.reduce(0) { $0 + $1.amountCents }
+        totalIncome = currentIncome.reduce(0) { $0 + $1.amountCents }
 
-        struct Bucket { var name: String; var emoji: String; var total: Int64 = 0; var this: Int64 = 0; var last: Int64 = 0; var giving = false }
-        var buckets: [String: Bucket] = [:]
+        let spent = period.bucketTotals(current.compactMap { e in e.date.map { (date: $0, cents: e.amountCents) } },
+                                        in: interval, calendar: calendar)
+        let earned = period.bucketTotals(currentIncome.compactMap { i in i.date.map { (date: $0, cents: i.amountCents) } },
+                                         in: interval, calendar: calendar)
+        buckets = zip(spent, earned).map { Bucket(start: $0.start, spent: $0.cents, income: $1.cents) }
+        averageBucket = ReportPeriod.average(of: spent, now: now)
+
+        struct Totals { var name: String; var emoji: String; var total: Int64 = 0; var this: Int64 = 0; var last: Int64 = 0; var giving = false }
+        var totals: [String: Totals] = [:]
         var giving: Int64 = 0
         for expense in expenses {
+            let inPeriod = inside(expense.date, interval)
+            let inThis = inside(expense.date, comparison.current)
+            let inLast = inside(expense.date, comparison.previous)
+            guard inPeriod || inLast else { continue }
             let key = expense.category?.id?.uuidString ?? "uncategorized"
-            var bucket = buckets[key] ?? Bucket(name: expense.category?.displayName ?? "Uncategorized",
-                                                emoji: expense.category?.displayEmoji ?? "❔",
-                                                giving: expense.category?.isGiving ?? false)
-            bucket.total += expense.amountCents
-            if let date = expense.date {
-                let month = BudgetStore.monthInterval(for: date, calendar: calendar).start
-                if month == reference { bucket.this += expense.amountCents }
-                if month == previous { bucket.last += expense.amountCents }
+            var row = totals[key] ?? Totals(name: expense.category?.displayName ?? "Uncategorized",
+                                            emoji: expense.category?.displayEmoji ?? "❔",
+                                            giving: expense.category?.isGiving ?? false)
+            if inPeriod {
+                row.total += expense.amountCents
+                if row.giving { giving += expense.amountCents }
             }
-            if bucket.giving { giving += expense.amountCents }
-            buckets[key] = bucket
+            if inThis { row.this += expense.amountCents }
+            if inLast { row.last += expense.amountCents }
+            totals[key] = row
         }
-        categories = buckets.map { key, b in
-            CategoryTotal(id: key, name: b.name, emoji: b.emoji, total: b.total,
-                          thisMonth: b.this, lastMonth: b.last, isGiving: b.giving)
+        // Categories only spent in the period before don't get a row.
+        categories = totals.filter { $0.value.total != 0 }.map { key, row in
+            CategoryTotal(id: key, name: row.name, emoji: row.emoji, total: row.total,
+                          thisWindow: row.this, lastWindow: row.last, isGiving: row.giving)
         }
         .sorted { $0.total > $1.total }
         givingTotal = giving
-        byCard = Dictionary(grouping: expenses.filter { $0.paymentCard != nil }, by: { $0.paymentCard! })
+        byCard = Dictionary(grouping: current.filter { $0.paymentCard != nil }, by: { $0.paymentCard! })
             .map { (card: $0.key, total: $0.value.reduce(0) { $0 + $1.amountCents }) }
             .sorted { $0.total > $1.total }
+    }
+
+    /// The chart's x range: from the first bar's start to the end of the last bar.
+    var chartDomain: ClosedRange<Date> {
+        guard let first = buckets.first?.start, let last = buckets.last?.start, let unit = period.bucketUnit,
+              let end = Calendar.current.dateInterval(of: unit, for: last)?.end
+        else { return interval.start...interval.end }
+        return first...end
     }
 
     // MARK: Export
@@ -138,7 +165,7 @@ struct ReportData {
 
     func writeCSV(householdName: String) throws -> URL {
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(householdName) \(year) Expenses.csv".replacingOccurrences(of: "/", with: "-"))
+            .appendingPathComponent("\(householdName) \(title) Expenses.csv".replacingOccurrences(of: "/", with: "-"))
         try csv().write(to: url, atomically: true, encoding: .utf8)
         return url
     }
@@ -146,7 +173,7 @@ struct ReportData {
     @MainActor
     func writePDF(householdName: String) -> URL? {
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("\(householdName) \(year) Report.pdf".replacingOccurrences(of: "/", with: "-"))
+            .appendingPathComponent("\(householdName) \(title) Report.pdf".replacingOccurrences(of: "/", with: "-"))
         let renderer = ImageRenderer(content: PrintableReport(data: self, householdName: householdName))
         renderer.proposedSize = ProposedViewSize(width: 612, height: nil) // US Letter width in points
         var ok = false
@@ -164,46 +191,62 @@ struct ReportData {
     }
 }
 
-private struct YearReport: View {
+private struct PeriodReport: View {
     let household: Household
-    let year: Int
+    @Binding var period: ReportPeriod
+    let interval: DateInterval
+    /// This period's expenses and the period before's (for the arrows).
     @FetchRequest private var expenses: FetchedResults<Expense>
     @FetchRequest private var incomes: FetchedResults<Income>
     @State private var csvURL: URL?
     @State private var pdfURL: URL?
 
-    init(household: Household, year: Int) {
+    init(household: Household, period: Binding<ReportPeriod>, interval: DateInterval) {
         self.household = household
-        self.year = year
-        let calendar = Calendar.current
-        let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .now
-        let end = calendar.date(byAdding: .year, value: 1, to: start) ?? .now
+        _period = period
+        self.interval = interval
+        let previousStart = period.wrappedValue.comparison(for: interval).previous.start
         _expenses = FetchRequest(sortDescriptors: [NSSortDescriptor(key: "date", ascending: true)],
                                  predicate: NSPredicate(format: "household == %@ AND excludeFromBudget == NO AND date >= %@ AND date < %@",
-                                                        household, start as NSDate, end as NSDate))
+                                                        household, previousStart as NSDate, interval.end as NSDate))
         _incomes = FetchRequest(sortDescriptors: [],
                                 predicate: NSPredicate(format: "household == %@ AND date >= %@ AND date < %@",
-                                                       household, start as NSDate, end as NSDate))
+                                                       household, interval.start as NSDate, interval.end as NSDate))
     }
 
     var body: some View {
-        let data = ReportData(year: year, expenses: Array(expenses), incomes: Array(incomes))
+        let data = ReportData(period: period, interval: interval, expenses: Array(expenses), incomes: Array(incomes))
         List {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
+                    Picker("Period", selection: $period) {
+                        ForEach(ReportPeriod.allCases) { option in
+                            Text(option.shortLabel).accessibilityLabel(option.name).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
                     HStack(alignment: .firstTextBaseline) {
                         VStack(alignment: .leading) {
-                            Text("Spent in \(String(year))").font(.subheadline).foregroundStyle(.secondary)
+                            Text(period.heading("Spent", for: interval)).font(.subheadline).foregroundStyle(.secondary)
                             Text(Money.format(data.totalSpent, showCents: false))
                                 .font(.system(size: 34, weight: .bold, design: .rounded))
                         }
                         Spacer()
                         VStack(alignment: .trailing) {
-                            Text("Monthly average").font(.caption).foregroundStyle(.secondary)
-                            Text(Money.format(data.averageMonth, showCents: false)).font(.headline).monospacedDigit()
+                            if let averageLabel = period.averageLabel {
+                                Text(averageLabel).font(.caption).foregroundStyle(.secondary)
+                                Text(Money.format(data.averageBucket, showCents: false)).font(.headline).monospacedDigit()
+                            } else {
+                                Text("Expenses").font(.caption).foregroundStyle(.secondary)
+                                Text(data.expenses.count.formatted()).font(.headline).monospacedDigit()
+                            }
                         }
                     }
-                    MonthChart(data: data).frame(height: 200)
+                    if !data.buckets.isEmpty {
+                        PeriodChart(data: data).frame(height: 200)
+                    }
                 }
                 .padding(.vertical, 6)
             }
@@ -213,7 +256,7 @@ private struct YearReport: View {
                     LabeledContent {
                         Text(Money.format(data.givingTotal)).monospacedDigit()
                     } label: {
-                        Label("Given in \(String(year))", systemImage: "heart.fill").foregroundStyle(.pink)
+                        Label(period.heading("Given", for: interval), systemImage: "heart.fill").foregroundStyle(.pink)
                     }
                     if data.totalIncome > 0 {
                         Text("\((Double(data.givingTotal) / Double(data.totalIncome) * 100).formatted(.number.precision(.fractionLength(1))))% of logged income")
@@ -226,14 +269,14 @@ private struct YearReport: View {
 
             Section {
                 if data.categories.isEmpty {
-                    Text("No spending in \(String(year)).").foregroundStyle(.secondary)
+                    Text("No spending \(period == .day ? "on" : "in") \(data.title).").foregroundStyle(.secondary)
                 }
                 ForEach(data.categories) { row in
                     HStack {
                         Text(row.emoji)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(row.name)
-                            ChangeText(this: row.thisMonth, last: row.lastMonth)
+                            ChangeText(this: row.thisWindow, last: row.lastWindow, period: period)
                         }
                         Spacer()
                         Text(Money.format(row.total, showCents: false)).monospacedDigit()
@@ -242,7 +285,7 @@ private struct YearReport: View {
             } header: {
                 Text("By Category")
             } footer: {
-                Text("Arrows compare \(changeMonthName) with the month before.")
+                Text(changeFooter(data))
             }
 
             if !data.byCard.isEmpty {
@@ -262,7 +305,7 @@ private struct YearReport: View {
                     ShareLink(item: csvURL) { Label("Expenses (CSV)", systemImage: "tablecells") }
                 }
                 if let pdfURL {
-                    ShareLink(item: pdfURL) { Label("Year Summary (PDF)", systemImage: "doc.richtext") }
+                    ShareLink(item: pdfURL) { Label("\(period.name) Summary (PDF)", systemImage: "doc.richtext") }
                 }
             }
         }
@@ -273,25 +316,29 @@ private struct YearReport: View {
         }
     }
 
-    private var changeMonthName: String {
-        Calendar.current.component(.year, from: .now) == year ? "this month" : "December"
+    private func changeFooter(_ data: ReportData) -> String {
+        if data.comparison.isPartial {
+            return "Arrows compare this \(period.noun) so far with the same days of the \(period.noun) before."
+        }
+        return "Arrows compare \(data.title) with the \(period.noun) before."
     }
 }
 
 private struct ChangeText: View {
     let this: Int64
     let last: Int64
+    let period: ReportPeriod
 
     var body: some View {
         if last == 0 && this == 0 {
             EmptyView()
         } else if last == 0 {
-            Text("\(Money.format(this, showCents: false)) this month, new").font(.caption).foregroundStyle(.secondary)
+            Text("New since \(period.previousPhrase)").font(.caption).foregroundStyle(.secondary)
         } else {
             let change = Double(this - last) / Double(last)
             HStack(spacing: 2) {
                 Image(systemName: change > 0 ? "arrow.up.right" : "arrow.down.right")
-                Text("\(abs(change).formatted(.percent.precision(.fractionLength(0)))) vs last month")
+                Text("\(abs(change).formatted(.percent.precision(.fractionLength(0)))) vs \(period.previousPhrase)")
             }
             .font(.caption)
             .foregroundStyle(change > 0.1 ? Color.orange : Color.secondary)
@@ -299,29 +346,32 @@ private struct ChangeText: View {
     }
 }
 
-private struct MonthChart: View {
+/// Bars for each day, week or month of the period, with income as a line on month bars.
+private struct PeriodChart: View {
     let data: ReportData
 
     var body: some View {
+        let unit = data.period.bucketUnit ?? .month
         Chart {
-            ForEach(data.months) { month in
-                BarMark(x: .value("Month", month.month, unit: .month),
-                        y: .value("Spent", Double(month.spent) / 100))
+            ForEach(data.buckets) { bucket in
+                BarMark(x: .value("Date", bucket.start, unit: unit),
+                        y: .value("Spent", Double(bucket.spent) / 100))
                     .foregroundStyle(Color.accentColor)
             }
-            if data.totalIncome > 0 {
-                ForEach(data.months) { month in
-                    LineMark(x: .value("Month", month.month, unit: .month),
-                             y: .value("Income", Double(month.income) / 100))
+            if data.showsIncomeLine {
+                ForEach(data.buckets) { bucket in
+                    LineMark(x: .value("Date", bucket.start, unit: unit),
+                             y: .value("Income", Double(bucket.income) / 100))
                         .foregroundStyle(.green)
                         .interpolationMethod(.monotone)
                         .symbol(.circle)
                 }
             }
         }
+        .chartXScale(domain: data.chartDomain)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .month)) { _ in
-                AxisValueLabel(format: .dateTime.month(.narrow))
+            AxisMarks(values: .stride(by: axisStride.component, count: axisStride.count)) { _ in
+                AxisValueLabel(format: axisFormat)
             }
         }
         .chartYAxis {
@@ -332,7 +382,32 @@ private struct MonthChart: View {
                 }
             }
         }
-        .accessibilityLabel("Spending by month\(data.totalIncome > 0 ? " with income" : "")")
+        .accessibilityLabel("Spending by \(barName)\(data.showsIncomeLine ? " with income" : "")")
+    }
+
+    private var axisStride: (component: Calendar.Component, count: Int) {
+        switch data.period {
+        case .day, .week: (.day, 1)
+        case .month: (.day, 7)
+        case .quarter, .halfYear, .year: (.month, 1)
+        }
+    }
+
+    private var axisFormat: Date.FormatStyle {
+        switch data.period {
+        case .day, .week: .dateTime.weekday(.narrow)
+        case .month: .dateTime.day()
+        case .quarter, .halfYear: .dateTime.month(.abbreviated)
+        case .year: .dateTime.month(.narrow)
+        }
+    }
+
+    private var barName: String {
+        switch data.period.bucketUnit {
+        case .day: "day"
+        case .weekOfYear: "week"
+        default: "month"
+        }
     }
 }
 
@@ -343,14 +418,14 @@ private struct PrintableReport: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("\(householdName) · \(String(data.year))").font(.title.bold())
+            Text("\(householdName) · \(data.title)").font(.title.bold())
             HStack(spacing: 32) {
                 stat("Spent", data.totalSpent)
-                stat("Monthly average", data.averageMonth)
+                if let averageLabel = data.period.averageLabel { stat(averageLabel, data.averageBucket) }
                 if data.totalIncome > 0 { stat("Income", data.totalIncome) }
                 if data.givingTotal > 0 { stat("Given", data.givingTotal) }
             }
-            MonthChart(data: data).frame(height: 220)
+            if !data.buckets.isEmpty { PeriodChart(data: data).frame(height: 220) }
             Text("By category").font(.headline)
             ForEach(data.categories) { row in
                 HStack {
