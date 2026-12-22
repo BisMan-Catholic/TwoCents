@@ -1,6 +1,11 @@
 import SwiftUI
 import CloudKit
 import CoreData
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 // Settings pieces used by both the iPhone and Mac apps.
 
@@ -8,11 +13,44 @@ import CoreData
 struct SyncStatusView: View {
     @ObservedObject private var status = PersistenceController.shared.syncStatus
     @State private var account = "Checking…"
+    @State private var syncing = false
+    @State private var outcome: SyncOutcome?
+
+    /// What the last tap on Sync Now came to, shown under the button.
+    private enum SyncOutcome {
+        case synced
+        case saved
+        case failed(String)
+    }
 
     var body: some View {
         List {
             Section("Account") {
                 LabeledContent("iCloud", value: account)
+            }
+            Section {
+                Button {
+                    Task { await syncNow() }
+                } label: {
+                    HStack {
+                        Label(syncing ? "Syncing…" : "Sync Now", systemImage: "arrow.triangle.2.circlepath.icloud")
+                        Spacer()
+                        if syncing { ProgressView().controlSize(.small) }
+                    }
+                }
+                .disabled(syncing)
+                LabeledContent("Last synced") {
+                    if let date = status.lastSynced {
+                        Text("\(date, style: .relative) ago")
+                    } else {
+                        Text("Not since Two Cents opened")
+                    }
+                }
+                if let outcome, !syncing {
+                    outcomeRow(outcome)
+                }
+            } footer: {
+                Text("Two Cents syncs on its own after each change and when your spouse adds something. Sync Now saves any unsaved changes and asks iCloud to check right away, but iCloud decides exactly when it runs.")
             }
             Section {
                 if status.sorted.isEmpty {
@@ -51,6 +89,53 @@ struct SyncStatusView: View {
             default: "Unknown"
             }
         }
+    }
+
+    @ViewBuilder
+    private func outcomeRow(_ outcome: SyncOutcome) -> some View {
+        switch outcome {
+        case .synced:
+            Label("Synced with iCloud.", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+        case .saved:
+            Label("Your changes are saved. iCloud hasn't reported back yet and will finish syncing on its own.",
+                  systemImage: "clock")
+                .foregroundStyle(.secondary)
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Sync didn't finish.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+        }
+    }
+
+    private func syncNow() async {
+        syncing = true
+        defer { syncing = false }
+        do {
+            let result = try await PersistenceController.shared.syncNow(nudge: Self.nudgeMirroring)
+            switch result {
+            case .synced: outcome = .synced
+            case .noResponse: outcome = .saved
+            case .failed(let message): outcome = .failed(message)
+            }
+        } catch is CancellationError {
+            outcome = nil
+        } catch {
+            outcome = .failed(PersistenceController.describe(error))
+        }
+    }
+
+    /// Core Data's iCloud mirroring checks for changes when the app becomes active. There's no
+    /// public call to start a sync, so Sync Now repeats that signal to prompt a check.
+    @MainActor
+    private static func nudgeMirroring() {
+        #if os(iOS)
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: UIApplication.shared)
+        #elseif os(macOS)
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        #endif
     }
 }
 

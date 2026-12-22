@@ -30,6 +30,8 @@ final class PersistenceController: @unchecked Sendable {
     }()
 
     let container: NSPersistentCloudKitContainer
+    /// True when the stores are in memory (screenshot mode, tests, previews), so nothing syncs.
+    let isInMemory: Bool
     private(set) var privateStore: NSPersistentStore?
     private(set) var sharedStore: NSPersistentStore?
 
@@ -46,6 +48,7 @@ final class PersistenceController: @unchecked Sendable {
 
     init(inMemory: Bool = false) {
         container = NSPersistentCloudKitContainer(name: "TwoCents", managedObjectModel: BudgetModel.shared)
+        isInMemory = inMemory
 
         // In-memory / schema setup modes stay in a throwaway folder so they never touch
         // the App Group container (which ad-hoc screenshot builds don't have).
@@ -267,6 +270,49 @@ final class PersistenceController: @unchecked Sendable {
             try? await Task.sleep(for: .milliseconds(500))
         }
         return syncStatus.privateSetupSucceeded
+    }
+
+    /// What a tap on Sync Now came to.
+    enum SyncNowResult: Equatable {
+        /// iCloud finished an import or export at this time.
+        case synced(Date)
+        /// iCloud reported an error.
+        case failed(String)
+        /// iCloud didn't report anything before the timeout. Edits are saved and still queued.
+        case noResponse
+    }
+
+    /// Asks for a sync now and waits for iCloud to report back.
+    ///
+    /// NSPersistentCloudKitContainer has no public call that forces a sync: the system decides
+    /// when to import and export. So this saves any unsaved edits (a save is what queues an
+    /// export), merges anything another process has already downloaded, runs `nudge` (which
+    /// prompts the mirroring the way the app coming to the front does), and then waits for the
+    /// next import or export to finish.
+    @MainActor
+    func syncNow(timeout: TimeInterval = 30, nudge: @MainActor () -> Void) async throws -> SyncNowResult {
+        guard !isInMemory else { return .noResponse }
+        let status = try await cloudKitContainer.accountStatus()
+        guard status == .available else { throw SharingError.account(status) }
+
+        let started = Date.now
+        let context = container.viewContext
+        if context.hasChanges { try context.save() }
+        historyQueue.addOperation { [weak self] in self?.processHistory() }
+        nudge()
+
+        let deadline = started.addingTimeInterval(timeout)
+        while Date.now < deadline {
+            let finished = syncStatus.entries.values.filter {
+                ($0.type == "Import" || $0.type == "Export") && $0.date >= started
+            }
+            if let failure = finished.first(where: { !$0.succeeded }) {
+                return .failed(failure.error ?? "iCloud reported an error.")
+            }
+            if let latest = finished.map(\.date).max() { return .synced(latest) }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        return .noResponse
     }
 
     private func observeCloudKitEvents() {
