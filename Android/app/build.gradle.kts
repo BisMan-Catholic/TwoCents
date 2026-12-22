@@ -17,6 +17,7 @@ val localProperties = Properties().apply {
 fun setting(name: String, env: String, default: String = ""): String =
     providers.gradleProperty(name).orNull
         ?: localProperties.getProperty(name)
+        ?: providers.gradleProperty(env).orNull
         ?: System.getenv(env)
         ?: default
 

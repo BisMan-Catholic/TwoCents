@@ -46,7 +46,7 @@ builds keep working.
 The app has two iCloud environments, each with its own API token, because a token only
 works in the environment it was made in:
 
-| Build | iCloud environment | Gradle property | Environment variable |
+| Build | iCloud environment | Gradle property | CI secret |
 | --- | --- | --- | --- |
 | Release | Production (TestFlight and App Store data) | `twocents.cloudkitApiToken` | `CLOUDKIT_API_TOKEN` |
 | Debug | Development (Debug builds from Xcode) | `twocents.cloudkitApiTokenDev` | `CLOUDKIT_API_TOKEN_DEV` |
@@ -67,8 +67,8 @@ For each environment:
    twocents.cloudkitApiTokenDev=YOUR_DEVELOPMENT_TOKEN
    ```
 
-   The shared Android build in CI uses no secrets, so its APK has no token and shows
-   the "no API token" screen.
+   For CI, add the repository secrets in the table. The Build workflow passes them to
+   the shared Android build, so the debug APK it keeps can sign in.
 
 To try the real budget without a release key, build `prodDebug`
 (`./gradlew :app:assembleProdDebug`), a debug build that uses Production and its token.
@@ -87,9 +87,10 @@ cd Android
 ./gradlew :app:assembleDebug  # needs the Android SDK
 ```
 
-Or open `Android/` in Android Studio. The **Android build** workflow (the shared
+Or open `Android/` in Android Studio. The **Build** workflow's Android job (the shared
 `android-build.yml` in BisMan-Catholic/.github) runs the unit tests and lint, and builds a
-debug APK and an unsigned release bundle, on every pull request that touches `Android/`.
+debug APK and an unsigned release bundle, on every push and pull request that touches
+`Android/`.
 The version is `ckVersionName` in `gradle.properties`; CI sets the version code to the run
 number.
 
