@@ -39,13 +39,34 @@ jobs:
           CLOUDKIT_API_TOKEN_DEV: ${{ secrets.CLOUDKIT_API_TOKEN_DEV }}
         run: ./gradlew --no-daemon :core:test :app:assembleDebug :app:assembleProdDebug :app:lintDebug
 
+      # Runs that get no secrets (Dependabot pull requests, forks) build APKs that can't
+      # sign in, so only upload APKs when both tokens were there.
+      - name: Check for API tokens
+        id: tokens
+        env:
+          CLOUDKIT_API_TOKEN: ${{ secrets.CLOUDKIT_API_TOKEN }}
+          CLOUDKIT_API_TOKEN_DEV: ${{ secrets.CLOUDKIT_API_TOKEN_DEV }}
+        run: |
+          if [ -n "$CLOUDKIT_API_TOKEN" ] && [ -n "$CLOUDKIT_API_TOKEN_DEV" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No CloudKit API tokens in this run, so no APKs are uploaded."
+          fi
+
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: steps.tokens.outputs.present == 'true'
         with:
           name: android-debug
           path: |
             Android/app/build/outputs/apk/debug/*.apk
             Android/app/build/outputs/apk/prodDebug/*.apk
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-reports
+          path: |
             Android/app/build/reports/lint-results-debug.html
             Android/core/build/reports/tests/
           if-no-files-found: ignore
