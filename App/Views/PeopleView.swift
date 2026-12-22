@@ -11,6 +11,7 @@ struct PeopleView: View {
         NavigationStack {
             SpenderBreakdown(household: household, month: month)
                 .navigationTitle("Who Spent")
+                .navigationSubtitle(MonthPicker.label(for: month))
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { MonthPicker(month: $month) }
                 }
@@ -27,7 +28,7 @@ private struct SpenderBreakdown: View {
         let interval = BudgetStore.monthInterval(for: month)
         _expenses = FetchRequest(
             sortDescriptors: [NSSortDescriptor(key: "date", ascending: false)],
-            predicate: NSPredicate(format: "household == %@ AND date >= %@ AND date < %@",
+            predicate: NSPredicate(format: "household == %@ AND excludeFromBudget == NO AND date >= %@ AND date < %@",
                                    household, interval.start as NSDate, interval.end as NSDate)
         )
     }
@@ -95,5 +96,6 @@ private struct SpenderBreakdown: View {
                 }
             }
         }
+        .readableContentWidth()
     }
 }

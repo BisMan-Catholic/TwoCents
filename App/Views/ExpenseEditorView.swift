@@ -4,6 +4,7 @@ import CoreData
 struct ExpenseEditorView: View {
     let household: Household
     var expense: Expense? = nil
+    var initialCategoryID: UUID? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var amountText = ""
@@ -13,11 +14,20 @@ struct ExpenseEditorView: View {
     @State private var categoryID: UUID?
     @State private var userPickedCategory = false
     @State private var errorMessage: String?
+    @State private var tags: [String] = []
+    @State private var receipt: Data?
+    @State private var splitting = false
+    @State private var knownTags: [String] = []
+    @State private var card = ""
+    @State private var isRefund = false
+    @State private var leaveOut = false
+    @State private var reimbursable = false
+    @State private var knownCards: [String] = []
     @FocusState private var amountFocused: Bool
 
     private var categories: [BudgetCategory] { BudgetStore.categories(in: household) }
     private var canEdit: Bool { expense.map { PersistenceController.shared.canEdit($0) } ?? true }
-    private var cents: Int64? { Money.cents(from: amountText) }
+    private var cents: Int64? { Money.cents(from: amountText).map { isRefund ? -$0 : $0 } }
 
     var body: some View {
         NavigationStack {
@@ -28,6 +38,9 @@ struct ExpenseEditorView: View {
                         .font(.system(size: 44, weight: .bold, design: .rounded))
                         .multilineTextAlignment(.center)
                         .focused($amountFocused)
+                    Toggle("Refund or return", isOn: $isRefund)
+                } footer: {
+                    if isRefund { Text("A refund gives the money back to its category.") }
                 }
                 Section("Category") {
                     CategoryGrid(categories: categories, selection: $categoryID) {
@@ -45,10 +58,56 @@ struct ExpenseEditorView: View {
                     DatePicker("Date", selection: $date, displayedComponents: .date)
                     TextField("Note", text: $note, axis: .vertical)
                 }
+                Section("Paid With") {
+                    TextField("Card (optional)", text: $card)
+                    let suggestions = knownCards.filter { $0 != card }
+                    if !suggestions.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(suggestions.prefix(6), id: \.self) { name in
+                                    Button(name) { card = name }.buttonStyle(.bordered).font(.caption)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Toggle("Leave out of budget", isOn: $leaveOut)
+                } footer: {
+                    Text("It stays in Activity but doesn't count toward any totals. Good for a work expense you'll be reimbursed for.")
+                }
+                if household.isEnabled(.reimbursements) && !isRefund {
+                    Section {
+                        Toggle("I'll be paid back", isOn: $reimbursable)
+                    } footer: {
+                        Text("For FSA, HSA, insurance or work expenses. It counts in the budget until the money comes back; match it in Settings → Reimbursements.")
+                    }
+                }
+                Section("Tags") {
+                    TagEditor(tags: $tags, suggestions: knownTags)
+                }
+                ReceiptSection(data: $receipt)
                 if let expense {
                     Section {
                         LabeledContent("Added by", value: expense.spenderName ?? "Someone")
                         LabeledContent("Logged from", value: expense.expenseSource.label)
+                    }
+                    let parts = BudgetStore.splitParts(of: expense)
+                    if parts.count > 1 {
+                        Section("Split Purchase") {
+                            ForEach(parts) { part in
+                                LabeledContent("\(part.category?.displayEmoji ?? "❔") \(part.category?.displayName ?? "Uncategorized")",
+                                               value: Money.format(part.amountCents))
+                            }
+                        }
+                    } else if canEdit {
+                        Section {
+                            Button { splitting = true } label: {
+                                Label("Split Across Categories", systemImage: "square.split.2x1")
+                            }
+                        } footer: {
+                            Text("For one purchase that covers several categories, like groceries and household items at Target.")
+                        }
                     }
                     if canEdit {
                         Section {
@@ -75,19 +134,36 @@ struct ExpenseEditorView: View {
                 Button("OK") { errorMessage = nil }
             } message: { Text(errorMessage ?? "") }
             .onAppear(perform: load)
+            .sheet(isPresented: $splitting) {
+                if let expense {
+                    SplitExpenseView(expense: expense, household: household) { dismiss() }
+                }
+            }
         }
     }
 
     private func load() {
+        knownTags = BudgetStore.knownTags(in: household)
+        knownCards = BudgetStore.knownCards(in: household)
         guard let expense else {
+            if let initialCategoryID {
+                categoryID = initialCategoryID
+                userPickedCategory = true
+            }
             amountFocused = true
             return
         }
-        amountText = Money.plain(expense.amountCents)
+        amountText = Money.plain(abs(expense.amountCents))
+        isRefund = expense.amountCents < 0
         merchant = expense.merchant ?? ""
         note = expense.note ?? ""
         date = expense.date ?? .now
         categoryID = expense.category?.id
+        tags = expense.tagList
+        receipt = expense.receiptImage
+        card = expense.paymentCard ?? ""
+        leaveOut = expense.excludeFromBudget
+        reimbursable = expense.isReimbursable
         userPickedCategory = true
     }
 
@@ -96,11 +172,23 @@ struct ExpenseEditorView: View {
         let category = categoryID.flatMap { BudgetStore.category(id: $0) }
         do {
             if let expense {
+                expense.receiptImage = receipt
+                expense.paymentCard = card.trimmingCharacters(in: .whitespaces).nilIfEmpty
+                expense.excludeFromBudget = leaveOut
+                expense.isReimbursable = reimbursable && !isRefund
                 try BudgetStore.update(expense, amountCents: cents, category: category,
-                                       merchant: merchant, note: note, date: date)
+                                       merchant: merchant, note: note, date: date,
+                                       tags: tags.joined(separator: ","))
             } else {
-                try BudgetStore.addExpense(amountCents: cents, category: category, merchant: merchant,
-                                           note: note, date: date, source: .app, household: household)
+                let added = try BudgetStore.addExpense(amountCents: cents, category: category, merchant: merchant,
+                                                       note: note, date: date, source: .app, household: household,
+                                                       tags: tags.joined(separator: ","), receipt: receipt, card: card,
+                                                       save: !leaveOut && !reimbursable)
+                if leaveOut || reimbursable {
+                    added.excludeFromBudget = leaveOut
+                    added.isReimbursable = reimbursable && !isRefund
+                    try BudgetStore.save()
+                }
             }
             dismiss()
         } catch {

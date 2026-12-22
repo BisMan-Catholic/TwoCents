@@ -41,6 +41,14 @@ final class SyncStatus: ObservableObject, @unchecked Sendable {
         entries.values.filter { $0.type == "Setup" && !$0.succeeded }.first?.error
     }
 
+    /// When iCloud last finished an import or export without an error.
+    var lastSynced: Date? {
+        entries.values
+            .filter { $0.succeeded && ($0.type == "Import" || $0.type == "Export") }
+            .map(\.date)
+            .max()
+    }
+
     var sorted: [Entry] {
         entries.values.sorted { ($0.store, $0.type) < ($1.store, $1.type) }
     }
