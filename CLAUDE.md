@@ -17,9 +17,10 @@ anything.
   `PrivacyInfo.xcprivacy`.
 - `Tests/`: unit tests (made-up data only). `UITests/ScreenshotTests.swift`:
   App Store screenshots, driven by screenshot mode (`Shared/ScreenshotMode.swift`).
-- `scripts/upload_imessage_screenshots.py`: uploads the iMessage screenshots
-  (deliver doesn't know their sizes). `scripts/setup-cloudkit-schema.sh`:
-  creates the CloudKit schema in Development for deploying to Production.
+- `scripts/setup-cloudkit-schema.sh`: creates the CloudKit schema in
+  Development for deploying to Production. `scripts/create_custom_product_pages.py`:
+  the repo-specific Custom Product Pages workflow. The iMessage screenshots are
+  uploaded by the shared Screenshots workflow (`imessage-screenshots: true`).
 - `docs/RELEASING.md`: Two Cents' own release setup. `README.md` is user
   documentation; `CHANGELOG.md` the release history; `PRIVACY.md` the
   privacy policy (mirrored on bisman-catholic.github.io).

@@ -68,12 +68,5 @@ jobs:
       mac-build-settings: MAC_APP_ENTITLEMENTS=Mac/Screenshots.entitlements
       # fastlane deliver doesn't know the iMessage sizes, so this replaces the
       # iMessage app's screenshot sets itself, after deliver's upload.
-      after-upload: |
-        if [ -z "$(find fastlane/screenshots -path '*/iMessage/*' -type f \( -name '*.jpg' -o -name '*.png' \) 2>/dev/null | head -1)" ]; then
-          echo "::warning::No iMessage screenshots to upload"; exit 0
-        fi
-        python3 -m venv "$RUNNER_TEMP/asc-venv"
-        "$RUNNER_TEMP/asc-venv/bin/pip" install --quiet pyjwt cryptography requests pillow
-        BUNDLE_ID=$(grep -E '^\s+APP_BUNDLE_ID:' project.yml | head -1 | awk '{print $2}')
-        "$RUNNER_TEMP/asc-venv/bin/python" scripts/upload_imessage_screenshots.py "$BUNDLE_ID" "$VERSION"
+      imessage-screenshots: true
     secrets: inherit
