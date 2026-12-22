@@ -46,7 +46,7 @@ builds keep working.
 The app has two iCloud environments, each with its own API token, because a token only
 works in the environment it was made in:
 
-| Build | iCloud environment | Gradle property | CI secret |
+| Build | iCloud environment | Gradle property | Environment variable |
 | --- | --- | --- | --- |
 | Release | Production (TestFlight and App Store data) | `twocents.cloudkitApiToken` | `CLOUDKIT_API_TOKEN` |
 | Debug | Development (Debug builds from Xcode) | `twocents.cloudkitApiTokenDev` | `CLOUDKIT_API_TOKEN_DEV` |
@@ -67,12 +67,12 @@ For each environment:
    twocents.cloudkitApiTokenDev=YOUR_DEVELOPMENT_TOKEN
    ```
 
-   For CI, add the repository secrets in the table.
+   The shared Android build in CI uses no secrets, so its APK has no token and shows
+   the "no API token" screen.
 
 To try the real budget without a release key, build `prodDebug`
 (`./gradlew :app:assembleProdDebug`), a debug build that uses Production and its token.
-The Android check uploads both APKs. (`twocents.debugUsesProduction=true` points the plain
-debug build at Production too.)
+(`twocents.debugUsesProduction=true` points the plain debug build at Production too.)
 
 If Apple's page says **Authentication Error**, check the token for that environment in the
 CloudKit Console: it must be made with that environment selected, its Sign in Callback
@@ -87,8 +87,11 @@ cd Android
 ./gradlew :app:assembleDebug  # needs the Android SDK
 ```
 
-Or open `Android/` in Android Studio. The **Android** workflow builds and tests it on
-every pull request that touches `Android/`.
+Or open `Android/` in Android Studio. The **Android build** workflow (the shared
+`android-build.yml` in BisMan-Catholic/.github) runs the unit tests and lint, and builds a
+debug APK and an unsigned release bundle, on every pull request that touches `Android/`.
+The version is `ckVersionName` in `gradle.properties`; CI sets the version code to the run
+number.
 
 ## Notes
 
