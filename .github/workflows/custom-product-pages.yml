@@ -16,6 +16,11 @@ on:
         type: boolean
         default: true
 
+# Read the code, and the screenshots from the Screenshots run.
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   pages:
     runs-on: ubuntu-latest
