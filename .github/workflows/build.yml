@@ -38,6 +38,10 @@ jobs:
       build-settings: SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) FINANCEKIT'
       test: true
       test-only: TwoCentsTests
+    # Lets Build check whether the organization's Macs are online, so it runs on GitHub's
+    # Mac instead of waiting when they're offline. Only this secret, not secrets: inherit.
+    secrets:
+      RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
 
   android:
     name: Android
