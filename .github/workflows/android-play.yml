@@ -3,7 +3,9 @@
 # v<version> tag, which runs TestFlight (testflight.yml) and this workflow.
 # The release check wants ckVersionName in Android/gradle.properties to match
 # the tag (Versions keeps it equal to MARKETING_VERSION in project.yml) and a
-# dated section for it in the top-level CHANGELOG.md.
+# dated section for it in the top-level CHANGELOG.md. The release bundle compiles
+# in the Production CloudKit API token (the CLOUDKIT_API_TOKEN repo secret) so the
+# app can sign in to iCloud.
 name: Google Play
 
 on:
@@ -20,8 +22,13 @@ jobs:
     with:
       working-directory: Android
       changelog: ../CHANGELOG.md
-      # The release bundle compiles in the Production CloudKit API token from the
-      # CLOUDKIT_API_TOKEN repository secret (the one the Build workflow uses), so the
-      # app can sign in to iCloud.
-      gradle-property-secrets: CLOUDKIT_API_TOKEN
-    secrets: inherit
+    # Only the secrets the upload needs, named one by one: the organization's Play
+    # secrets and GRADLE_PROPERTIES, the settings the release build compiles in.
+    secrets:
+      PLAY_UPLOAD_KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+      PLAY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+      PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+      PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      GRADLE_PROPERTIES: |
+        CLOUDKIT_API_TOKEN=${{ secrets.CLOUDKIT_API_TOKEN }}
