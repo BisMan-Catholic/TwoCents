@@ -3,43 +3,151 @@ import Foundation
 
 // MARK: - Expense message text
 
+/// The parts an expense message can include. Each person picks theirs in Settings →
+/// Expense Message. They're saved on this device only, since each spouse texts from
+/// their own iPhone. With nothing changed, the message is the same as it's always been.
+enum ExpenseMessagePart: String, CaseIterable, Identifiable {
+    case emoji, amount, category, merchant, note, spender, date, categoryLeft, overallLeft
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .emoji: "Category emoji"
+        case .amount: "Amount"
+        case .category: "Category"
+        case .merchant: "Merchant"
+        case .note: "Note"
+        case .spender: "Who logged it"
+        case .date: "Date, when it wasn't today"
+        case .categoryLeft: "What's left in the category"
+        case .overallLeft: "What's left overall"
+        }
+    }
+
+    /// Notes can be private, so they're left out until someone turns them on.
+    var isOnByDefault: Bool { self != .note }
+
+    private var key: String { "expenseMessage.\(rawValue)" }
+
+    static func isIncluded(_ part: ExpenseMessagePart, in defaults: UserDefaults = AppConfig.sharedDefaults) -> Bool {
+        defaults.object(forKey: part.key) as? Bool ?? part.isOnByDefault
+    }
+
+    static func setIncluded(_ part: ExpenseMessagePart, _ included: Bool,
+                            in defaults: UserDefaults = AppConfig.sharedDefaults) {
+        defaults.set(included, forKey: part.key)
+    }
+
+    static func included(in defaults: UserDefaults = AppConfig.sharedDefaults) -> Set<ExpenseMessagePart> {
+        Set(allCases.filter { isIncluded($0, in: defaults) })
+    }
+
+    static var defaultParts: Set<ExpenseMessagePart> { Set(allCases.filter(\.isOnByDefault)) }
+}
+
+/// What an expense message can say, worked out from the expense and the budget, before
+/// the person's choice of parts is applied.
+struct ExpenseMessageContent {
+    var emoji: String
+    var amountCents: Int64
+    var categoryName: String
+    var merchant: String?
+    var note: String?
+    var spender: String?
+    /// The day it was spent, or nil when it was today.
+    var day: Date?
+    var excludedFromBudget = false
+    /// What's left in the category this month (negative when it's over).
+    var categoryRemainingCents: Int64?
+    /// What's left in the whole budget this month (negative when it's over).
+    var overallRemainingCents: Int64?
+}
+
 /// The text of an expense as a message, matching what the expense bubble in the
 /// iMessage app shows. Shortcuts' Send Message action sends it: iOS doesn't let an app
 /// send a text on its own, so the shortcut does the sending.
 enum ExpenseMessage {
     @MainActor
-    static func text(for expense: Expense) -> String {
+    static func text(for expense: Expense,
+                     parts: Set<ExpenseMessagePart> = ExpenseMessagePart.included()) -> String {
+        text(for: content(of: expense), parts: parts)
+    }
+
+    @MainActor
+    static func content(of expense: Expense) -> ExpenseMessageContent {
         let date = expense.date ?? .now
         let category = expense.category
-        let emoji = category?.displayEmoji ?? "💵"
-        var lines = ["\(emoji) \(Money.format(expense.amountCents)) · \(category?.displayName ?? expense.title)"]
+        var content = ExpenseMessageContent(
+            emoji: category?.displayEmoji ?? "💵",
+            amountCents: expense.amountCents,
+            categoryName: category?.displayName ?? expense.title,
+            merchant: expense.merchantName?.nilIfEmpty,
+            note: expense.note?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
+            spender: expense.spenderName?.nilIfEmpty,
+            day: Calendar.current.isDateInToday(date) ? nil : date,
+            excludedFromBudget: expense.excludeFromBudget)
+        if !expense.excludeFromBudget {
+            if let category {
+                content.categoryRemainingCents = BudgetStore.remaining(in: category, month: date)
+            }
+            if let household = expense.household {
+                content.overallRemainingCents = BudgetStore.summary(for: household, month: date).totalRemainingCents
+            }
+        }
+        return content
+    }
 
-        var details = [expense.merchantName, expense.spenderName?.nilIfEmpty].compactMap { $0 }
-        if !Calendar.current.isDateInToday(date) {
-            details.append(date.formatted(.dateTime.month(.abbreviated).day()))
+    /// The message with only the parts the person chose. If they turned everything off,
+    /// the amount is still sent, so a shortcut never texts an empty message.
+    static func text(for content: ExpenseMessageContent, parts: Set<ExpenseMessagePart>) -> String {
+        var lines: [String] = []
+
+        var heading: [String] = []
+        if parts.contains(.amount) { heading.append(Money.format(content.amountCents)) }
+        if parts.contains(.category) { heading.append(content.categoryName) }
+        var first = heading.joined(separator: " · ")
+        if parts.contains(.emoji) { first = first.isEmpty ? content.emoji : "\(content.emoji) \(first)" }
+        if !first.isEmpty { lines.append(first) }
+
+        var details: [String] = []
+        if parts.contains(.merchant), let merchant = content.merchant { details.append(merchant) }
+        if parts.contains(.spender), let spender = content.spender { details.append(spender) }
+        if parts.contains(.date), let day = content.day {
+            details.append(day.formatted(.dateTime.month(.abbreviated).day()))
         }
         if !details.isEmpty { lines.append(details.joined(separator: " · ")) }
 
-        if expense.excludeFromBudget {
-            lines.append("Not counted in the budget")
+        if parts.contains(.note), let note = content.note { lines.append(note) }
+
+        if content.excludedFromBudget {
+            if parts.contains(.categoryLeft) || parts.contains(.overallLeft) {
+                lines.append("Not counted in the budget")
+            }
         } else {
             var left: [String] = []
-            if let category {
-                let remaining = BudgetStore.remaining(in: category, month: date)
+            if parts.contains(.categoryLeft), let remaining = content.categoryRemainingCents {
                 left.append(remaining >= 0
-                    ? "\(Money.format(remaining, showCents: false)) left in \(category.displayName)"
-                    : "\(Money.format(-remaining, showCents: false)) over in \(category.displayName)")
+                    ? "\(Money.format(remaining, showCents: false)) left in \(content.categoryName)"
+                    : "\(Money.format(-remaining, showCents: false)) over in \(content.categoryName)")
             }
-            if let household = expense.household {
-                let overall = BudgetStore.summary(for: household, month: date).totalRemainingCents
+            if parts.contains(.overallLeft), let overall = content.overallRemainingCents {
                 left.append(overall >= 0
                     ? "\(Money.format(overall, showCents: false)) left overall"
                     : "\(Money.format(-overall, showCents: false)) over overall")
             }
             if !left.isEmpty { lines.append(left.joined(separator: " · ")) }
         }
+
+        if lines.isEmpty { return Money.format(content.amountCents) }
         return lines.joined(separator: "\n")
     }
+
+    /// A made-up expense for the preview in Settings → Expense Message.
+    static let sample = ExpenseMessageContent(
+        emoji: "🛒", amountCents: 42_10, categoryName: "Groceries", merchant: "Corner Market",
+        note: "Snacks for the trip", spender: "Sam", day: nil,
+        categoryRemainingCents: 158_00, overallRemainingCents: 1_240_00)
 
     /// The most recently logged expense in the current budget.
     @MainActor

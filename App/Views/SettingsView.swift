@@ -77,6 +77,9 @@ struct SettingsView: View {
                     NavigationLink { AutomationGuideView() } label: {
                         Label("Siri, Shortcuts & Apple Wallet", systemImage: "wand.and.stars")
                     }
+                    NavigationLink { ExpenseMessageSettingsView() } label: {
+                        Label("Expense Message", systemImage: "text.bubble")
+                    }
                     NavigationLink { MessagesGuideView() } label: {
                         Label("Using it in Messages", systemImage: "message.fill")
                     }
@@ -541,12 +544,13 @@ struct AutomationGuideView: View {
             }
             Section {
                 step(1, "In a shortcut or automation, after Log Expense or Log Wallet Transaction, add Shortcuts' “Send Message” action.")
-                step(2, "Set its message to the Two Cents action's result, and pick who to text from your contacts.")
+                step(2, "Shortcuts puts the Two Cents action's result in the message for you. Leave it there once, and pick who to text from your contacts.")
                 step(3, "To text one you already logged, use “Get Expense Message” first. With no expense picked, it uses the last one logged.")
+                NavigationLink("Choose What the Message Includes") { ExpenseMessageSettingsView() }
             } header: {
                 Text("Text an expense to someone")
             } footer: {
-                Text("The message reads like the expense bubble in Messages: the amount and category, where and who, and what's left. In an automation set to Run Immediately, Send Message can send it without you tapping Send. If the Wallet automation fires twice for one tap, the repeat gives no text, so add “If the result has any value” around Send Message to skip it.")
+                Text("The message reads like the expense bubble in Messages: the amount and category, where and who, and what's left. If the text comes through twice, the result is in the message twice: open Send Message and delete the extra one. In an automation set to Run Immediately, Send Message can send it without you tapping Send. If the Wallet automation fires twice for one tap, the repeat gives no text, so add “If the result has any value” around Send Message to skip it.")
             }
         }
         .navigationTitle("Automation")
@@ -557,6 +561,58 @@ struct AutomationGuideView: View {
             Text("\(n)").font(.headline).frame(width: 24, height: 24).background(.tint.opacity(0.2), in: Circle())
             Text(text)
         }
+    }
+}
+
+/// Which parts the expense text that Log Expense, Log Wallet Transaction and Get Expense
+/// Message give includes. Saved on this device, since each spouse texts from their own phone.
+struct ExpenseMessageSettingsView: View {
+    @State private var parts = ExpenseMessagePart.included()
+
+    var body: some View {
+        Form {
+            Section {
+                Text(ExpenseMessage.text(for: ExpenseMessage.sample, parts: parts))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .foregroundStyle(.white)
+                    .background(.blue, in: RoundedRectangle(cornerRadius: 18))
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                    .accessibilityLabel("Preview: \(ExpenseMessage.text(for: ExpenseMessage.sample, parts: parts))")
+            } header: {
+                Text("Preview")
+            } footer: {
+                Text("Made-up expense. The date shows only for an expense from another day.")
+            }
+
+            Section {
+                ForEach(ExpenseMessagePart.allCases) { part in
+                    Toggle(part.title, isOn: Binding(
+                        get: { parts.contains(part) },
+                        set: { on in
+                            if on { parts.insert(part) } else { parts.remove(part) }
+                            ExpenseMessagePart.setIncluded(part, on)
+                        }))
+                }
+            } header: {
+                Text("Include")
+            } footer: {
+                Text("For the text that Log Expense, Log Wallet Transaction and Get Expense Message give a shortcut to send. If you turn everything off, the amount is still sent. This is saved on this device, so your spouse picks their own.")
+            }
+
+            if parts != ExpenseMessagePart.defaultParts {
+                Section {
+                    Button("Use the Usual Message") {
+                        for part in ExpenseMessagePart.allCases {
+                            ExpenseMessagePart.setIncluded(part, part.isOnByDefault)
+                        }
+                        parts = ExpenseMessagePart.defaultParts
+                    }
+                }
+            }
+        }
+        .navigationTitle("Expense Message")
     }
 }
 

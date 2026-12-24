@@ -43,7 +43,7 @@ Every expense records who logged it. The People tab breaks down each person's sp
 
 Every action is also available in the Shortcuts app.
 
-To text an expense to someone, add Shortcuts' **Send Message** after **Log Expense** or **Log Wallet Transaction** and send the action's result. It reads like the expense bubble in Messages. **Get Expense Message** gives the same text for one you already logged (the last one, if you don't pick one).
+To text an expense to someone, add Shortcuts' **Send Message** after **Log Expense** or **Log Wallet Transaction** and send the action's result. It reads like the expense bubble in Messages. **Get Expense Message** gives the same text for one you already logged (the last one, if you don't pick one). Choose what it includes (the emoji, amount, category, merchant, note, who logged it, date and what's left) in Settings → Expense Message.
 
 ### 💳 Automatic Apple Pay logging
 Set up a Shortcuts **Transaction** automation once, and every Apple Pay tap is logged on its own. Two Cents remembers which category each store belongs to. Move a purchase once, and future purchases there are filed for you.
