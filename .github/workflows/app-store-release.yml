@@ -31,4 +31,9 @@ jobs:
       auto_release: ${{ inputs.auto_release }}
       platforms: "iOS macOS"
       only: ${{ inputs.platforms }}
-    secrets: inherit
+    # Only the secrets the shared workflow uses, named one by one, not secrets: inherit.
+    secrets:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
