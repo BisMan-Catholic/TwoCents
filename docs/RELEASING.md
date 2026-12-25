@@ -22,7 +22,7 @@ Do this again whenever the data model changes. A Debug build's **Settings → De
 
 ## Data model changes
 
-The Core Data model is defined in code in `Shared/Model.swift` and versioned (`BudgetModel.v1`, `BudgetModel.v2`, `BudgetModel.shared` = v3 for 1.2). To change it:
+The Core Data model is defined in code in `Shared/Model.swift` and versioned (`BudgetModel.v1`, `BudgetModel.v2`, `BudgetModel.shared` = v7 for 1.2). To change it:
 
 1. Add a new version in `make(version:)`. Only *add* optional or defaulted attributes, entities and relationships; never rename or remove anything (CloudKit Production can't drop fields).
 2. Add a migration stage in `PersistenceController.stagedMigrationManager()`.
@@ -30,15 +30,9 @@ The Core Data model is defined in code in `Shared/Model.swift` and versioned (`B
 
 If a store ever fails to migrate, the app deletes the local copy and downloads everything from iCloud again.
 
-**1.2 adds model version 3** (Income, Goal, GoalContribution, and new category and expense fields, including the receipt image, which syncs as an asset). Before releasing 1.2, run the Debug build's **Initialize CloudKit Schema** (or `scripts/setup-cloudkit-schema.sh`) and deploy the schema to Production, the same as for 1.1.
+**1.1.0 shipped model version 2** (RecurringBill, BudgetCategory.rolloverEnabled, Expense.externalID).
 
-**1.3 adds model version 4** (Expense.paymentCard and excludeFromBudget, Income.externalID). Deploy the CloudKit schema again before releasing 1.3.
-
-**1.4 adds model version 5** (PaySchedule and Debt record types; new fields on Household, BudgetCategory, Expense, RecurringBill, Goal and GoalContribution). Initialize the CloudKit schema from a 1.4 Debug build and deploy it to Production before releasing 1.4, or 1.3 and older devices won't see the new data and 1.4 devices can't save it.
-
-**1.4 also adds model version 6** (MerchantRule.displayName, for merchant names). Version 5 shipped to TestFlight first, so it stays as its own migration stage. Initialize the CloudKit schema again from a Debug build that has version 6 and deploy it before releasing 1.4.
-
-**1.5 adds model version 7** (the PurchaseCheck record type and Household.purchaseCheckCents, for Purchase Check). Initialize the CloudKit schema from a 1.5 Debug build and deploy it to Production before releasing 1.5. If other 1.5 features change the model too, they go in the same version 7 as long as no 1.5 build has reached TestFlight testers.
+**1.2.0 adds model versions 3 to 7**: Income, Goal and GoalContribution (3); Expense.paymentCard and excludeFromBudget, Income.externalID (4); PaySchedule and Debt, with new fields on Household, BudgetCategory, Expense, RecurringBill, Goal and GoalContribution (5); MerchantRule.displayName (6); PurchaseCheck and Household.purchaseCheckCents (7). Each reached TestFlight on its own, so each stays its own migration stage, and a 1.1 store migrates through all of them. Initialize the CloudKit schema from a 1.2 Debug build and deploy it to Production before releasing 1.2.0, or 1.1 devices won't see the new data and 1.2 devices can't save it.
 
 ## Apple Card import (FinanceKit)
 

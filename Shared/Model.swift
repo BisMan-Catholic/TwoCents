@@ -399,13 +399,14 @@ enum BudgetModel {
     static let v1: NSManagedObjectModel = locked(make(version: 1))
     /// The 1.1 model, kept so stores created by 1.1 can be migrated.
     static let v2: NSManagedObjectModel = locked(make(version: 2))
-    /// The 1.2 model.
+    /// Versions 3 to 7 all ship in 1.2. Each reached TestFlight on its own, so each keeps
+    /// its own migration stage. The first 1.2 model:
     static let v3: NSManagedObjectModel = locked(make(version: 3))
-    /// The 1.3 model.
+    /// 1.2: payment cards and leaving expenses out of the budget.
     static let v4: NSManagedObjectModel = locked(make(version: 4))
-    /// The first 1.4 model (TestFlight builds before merchant names).
+    /// 1.2: optional features (TestFlight builds before merchant names).
     static let v5: NSManagedObjectModel = locked(make(version: 5))
-    /// The 1.4 model with merchant names.
+    /// 1.2: merchant names.
     static let v6: NSManagedObjectModel = locked(make(version: 6))
 
     /// A model becomes immutable once a coordinator uses it. Staged migration reads each
@@ -418,15 +419,15 @@ enum BudgetModel {
     /// Version history:
     /// - 1 (app 1.0): Household, BudgetCategory, Expense, MerchantRule
     /// - 2 (app 1.1): BudgetCategory.rolloverEnabled, Expense.externalID, RecurringBill
-    /// - 3 (app 1.2): Income, Goal, GoalContribution; BudgetCategory.incomePercent/isGiving;
+    /// - 3 (app 1.2, TestFlight): Income, Goal, GoalContribution; BudgetCategory.incomePercent/isGiving;
     ///   Expense.tags/receiptImage/splitGroupID
-    /// - 4 (app 1.3): Expense.paymentCard/excludeFromBudget, Income.externalID
-    /// - 5 (app 1.4): PaySchedule, Debt; Household.enabledFeatures/rolloverStartDate;
+    /// - 4 (app 1.2, TestFlight): Expense.paymentCard/excludeFromBudget, Income.externalID
+    /// - 5 (app 1.2, TestFlight): PaySchedule, Debt; Household.enabledFeatures/rolloverStartDate;
     ///   BudgetCategory.rolloverStartDate; Expense.isReimbursable/reimbursesExpenseID;
     ///   RecurringBill.intervalMonths/anchorMonth/kind/notes/renewalDate;
     ///   Goal.kind/monthsOfExpenses; GoalContribution.sweepMonth
-    /// - 6 (app 1.4): MerchantRule.displayName (merchant names)
-    /// - 7 (app 1.5): PurchaseCheck; Household.purchaseCheckCents
+    /// - 6 (app 1.2, TestFlight): MerchantRule.displayName (merchant names)
+    /// - 7 (app 1.2): PurchaseCheck; Household.purchaseCheckCents
     ///
     /// Every change must stay CloudKit-compatible (optional or defaulted attributes,
     /// optional relationships with inverses) and lightweight-migratable (add, don't
