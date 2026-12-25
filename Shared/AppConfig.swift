@@ -36,7 +36,7 @@ enum AppConfig {
         set { sharedDefaults.set(newValue ?? "", forKey: selectedHouseholdKey) }
     }
 
-    /// The name shown on expenses this person logs ("Donavan", "Gianna", …).
+    /// The name shown on expenses this person logs ("Alex", "Sam", …).
     /// Stored per device, so each spouse sets their own.
     static var spenderName: String {
         get { sharedDefaults.string(forKey: spenderNameKey) ?? "" }

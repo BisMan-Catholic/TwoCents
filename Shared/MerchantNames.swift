@@ -2,7 +2,7 @@ import CoreData
 import Foundation
 
 /// Merchant names: one name for every raw name a store comes in as on imports, statements
-/// and Shortcuts ("GIV*SAINT GIANNA AND P", "Saint Gianna's Maternity Home").
+/// and Shortcuts ("GIV*SAINT BRIDGET AND P", "Saint Bridget's Maternity Home").
 ///
 /// Expenses keep their raw merchant, which imports use to spot duplicates and to learn
 /// categories. A `MerchantRule` (one per raw name, keyed by `BudgetStore.merchantKey`)
@@ -49,7 +49,7 @@ enum MerchantNames {
 
     /// A known merchant a new raw name probably is: the same name cut short on a
     /// statement ("Stmarysiste" → "St Mary Sisters"), or one that starts the same way
-    /// ("Saint Gianna And P" → "Saint Gianna's Maternity Home"). nil when the raw name
+    /// ("Saint Bridget And P" → "Saint Bridget's Maternity Home"). nil when the raw name
     /// is already linked, or nothing is close enough.
     static func suggestion(for raw: String, among merchants: [String], in household: Household?) -> String? {
         let rawKey = BudgetStore.merchantKey(raw)

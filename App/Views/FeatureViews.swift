@@ -427,7 +427,7 @@ struct PayScheduleEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Whose paycheck (Donavan, Jen…)", text: $person)
+                TextField("Whose paycheck (Alex, Sam…)", text: $person)
                 TextField("Name (optional)", text: $label)
                 TextField("Take-home amount", text: $amount).decimalKeyboard()
                 Picker("Paid", selection: $frequency) {

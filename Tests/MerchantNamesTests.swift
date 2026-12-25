@@ -6,7 +6,7 @@ import CoreData
 /// All merchant names here are made up.
 final class MerchantNamesTests: XCTestCase {
     func testTidyDropsProcessorPrefixesAndFixesCase() {
-        XCTAssertEqual(MerchantNames.tidy("Giv*saint Gianna And P"), "Saint Gianna And P")
+        XCTAssertEqual(MerchantNames.tidy("Giv*saint Bridget And P"), "Saint Bridget And P")
         XCTAssertEqual(MerchantNames.tidy("GIV*CATHEDRAL OF THE H"), "Cathedral Of The H")
         XCTAssertEqual(MerchantNames.tidy("SQ *CORNER COFFEE"), "Corner Coffee")
         XCTAssertEqual(MerchantNames.tidy("TST* Main Street Diner"), "Main Street Diner")
@@ -20,7 +20,7 @@ final class MerchantNamesTests: XCTestCase {
         let key = MerchantNames.groupKey
         XCTAssertGreaterThan(MerchantNames.similarity(key("Stmarysiste"), key("St Mary Sisters")), 0,
                              "A statement name cut short")
-        XCTAssertGreaterThan(MerchantNames.similarity(key("Saint Gianna And P"), key("Saint Gianna's Maternity Home")), 0,
+        XCTAssertGreaterThan(MerchantNames.similarity(key("Saint Bridget And P"), key("Saint Bridget's Maternity Home")), 0,
                              "Same start, different ending")
         XCTAssertEqual(MerchantNames.similarity(key("Corner Coffee"), key("Corner Hardware")), 0,
                        "A short shared word isn't enough")
@@ -28,10 +28,10 @@ final class MerchantNamesTests: XCTestCase {
     }
 
     func testSuggestionPicksTheClosestKnownMerchant() {
-        let known = ["St Mary Sisters", "Saint Gianna's Maternity Home", "Corner Coffee"]
+        let known = ["St Mary Sisters", "Saint Bridget's Maternity Home", "Corner Coffee"]
         XCTAssertEqual(MerchantNames.suggestion(for: "STMARYSISTE", among: known, in: nil), "St Mary Sisters")
-        XCTAssertEqual(MerchantNames.suggestion(for: "GIV*SAINT GIANNA AND P", among: known, in: nil),
-                       "Saint Gianna's Maternity Home")
+        XCTAssertEqual(MerchantNames.suggestion(for: "GIV*SAINT BRIDGET AND P", among: known, in: nil),
+                       "Saint Bridget's Maternity Home")
         XCTAssertNil(MerchantNames.suggestion(for: "Corner Coffee", among: known, in: nil), "Already the same name")
         XCTAssertNil(MerchantNames.suggestion(for: "Hardware Barn", among: known, in: nil))
     }
@@ -48,18 +48,18 @@ final class MerchantNamesTests: XCTestCase {
 
         let household = Household(context: context)
         household.id = UUID()
-        for raw in ["GIV*SAINT GIANNA AND P", "Saint Gianna And"] {
+        for raw in ["GIV*SAINT BRIDGET AND P", "Saint Bridget And"] {
             let rule = MerchantRule(context: context)
             rule.id = UUID()
             rule.merchantKey = BudgetStore.merchantKey(raw)
-            rule.displayName = "Saint Gianna's Maternity Home"
+            rule.displayName = "Saint Bridget's Maternity Home"
             rule.household = household
         }
         try context.save()
         MerchantNames.invalidate()
 
-        XCTAssertEqual(MerchantNames.displayName(for: "GIV*SAINT GIANNA AND P", in: household), "Saint Gianna's Maternity Home")
-        XCTAssertEqual(MerchantNames.displayName(for: "saint gianna and", in: household), "Saint Gianna's Maternity Home",
+        XCTAssertEqual(MerchantNames.displayName(for: "GIV*SAINT BRIDGET AND P", in: household), "Saint Bridget's Maternity Home")
+        XCTAssertEqual(MerchantNames.displayName(for: "saint bridget and", in: household), "Saint Bridget's Maternity Home",
                        "Matching ignores case and punctuation, like learned categories")
         XCTAssertEqual(MerchantNames.displayName(for: "SQ *CORNER COFFEE", in: household), "Corner Coffee",
                        "Unlinked names are tidied")
@@ -67,15 +67,15 @@ final class MerchantNamesTests: XCTestCase {
         let expense = Expense(context: context)
         expense.id = UUID()
         expense.household = household
-        expense.merchant = "Saint Gianna And"
-        XCTAssertEqual(expense.title, "Saint Gianna's Maternity Home")
-        XCTAssertEqual(expense.merchant, "Saint Gianna And", "The raw name is kept for imports")
+        expense.merchant = "Saint Bridget And"
+        XCTAssertEqual(expense.title, "Saint Bridget's Maternity Home")
+        XCTAssertEqual(expense.merchant, "Saint Bridget And", "The raw name is kept for imports")
 
         // A name change shows up straight away.
         let rules = try context.fetch(MerchantRule.request())
         rules.forEach { $0.displayName = nil }
         try context.save()
-        XCTAssertEqual(expense.title, "Saint Gianna And")
+        XCTAssertEqual(expense.title, "Saint Bridget And")
         MerchantNames.invalidate()
     }
 
@@ -126,7 +126,7 @@ final class MerchantNamesTests: XCTestCase {
         household.setValue(UUID(), forKey: "id")
         let rule = NSEntityDescription.insertNewObject(forEntityName: "MerchantRule", into: old.viewContext)
         rule.setValue(UUID(), forKey: "id")
-        rule.setValue("givsaintgiannaandp", forKey: "merchantKey")
+        rule.setValue("givsaintbridgetandp", forKey: "merchantKey")
         rule.setValue(household, forKey: "household")
         let debt = NSEntityDescription.insertNewObject(forEntityName: "Debt", into: old.viewContext)
         debt.setValue(UUID(), forKey: "id")
@@ -146,7 +146,7 @@ final class MerchantNamesTests: XCTestCase {
         new.loadPersistentStores { _, error in loadError = error }
         XCTAssertNil(loadError, "Migration failed: \(String(describing: loadError))")
         let migratedRule = try XCTUnwrap(new.viewContext.fetch(MerchantRule.request()).first)
-        XCTAssertEqual(migratedRule.merchantKey, "givsaintgiannaandp")
+        XCTAssertEqual(migratedRule.merchantKey, "givsaintbridgetandp")
         XCTAssertNil(migratedRule.displayName)
         XCTAssertEqual(try new.viewContext.fetch(Debt.request()).first?.name, "Car loan")
     }

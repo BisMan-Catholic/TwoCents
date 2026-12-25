@@ -306,7 +306,7 @@ private struct ImportRow: View {
         .opacity(candidate.include ? 1 : 0.6)
     }
 
-    /// "Same as Saint Gianna's Maternity Home?" with a button to link it.
+    /// "Same as Saint Bridget's Maternity Home?" with a button to link it.
     @ViewBuilder
     private func merchantSuggestion(_ suggested: String) -> some View {
         if candidate.linkToMerchant == suggested {

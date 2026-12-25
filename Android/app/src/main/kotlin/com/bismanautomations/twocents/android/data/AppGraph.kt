@@ -29,7 +29,7 @@ class AppGraph(context: Context) {
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** The name shown on expenses you log ("Donavan", "Gianna", …). */
+    /** The name shown on expenses you log ("Alex", "Sam", …). */
     var spenderName: String
         get() = prefs.getString("spenderName", "").orEmpty()
         set(value) = prefs.edit().putString("spenderName", value).apply()
