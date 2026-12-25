@@ -50,6 +50,14 @@ on:
         description: Upload to App Store Connect (untick to only capture and save them)
         type: boolean
         default: true
+      watch-only:
+        description: Only the Apple Watch (skips the iPhone, iPad and iMessage screenshots)
+        type: boolean
+        default: false
+      github-mac:
+        description: Use GitHub's Mac (paid minutes) instead of the organization's Macs
+        type: boolean
+        default: false
   push:
     branches: ["release/**"]
 
@@ -72,7 +80,8 @@ jobs:
       ios-tests: TwoCentsUITests/ScreenshotTests
       # iPhone Duo shots go to fastlane/screenshots-duo, and "cpp-" shots to
       # fastlane/custom-product-pages for the Custom Product Pages workflow.
-      devices: "medium large ipad duo"
+      # The Run workflow checkbox "Only the Apple Watch" leaves the iOS simulators out.
+      devices: ${{ inputs.watch-only != true && 'medium large ipad duo' || '' }}
       # The Watch app shows the screenshot budget when launched with -screenshots.
       watch-scheme: TwoCentsWatch
       watch-pages: "01-Budget -screenshots"
@@ -82,6 +91,8 @@ jobs:
       # fastlane deliver doesn't know the iMessage sizes, so this replaces the
       # iMessage app's screenshot sets itself, after deliver's upload.
       imessage-screenshots: true
+      # The Run workflow checkbox "Use GitHub's Mac": skip the organization's Macs for this run.
+      runner: ${{ inputs.github-mac == true && 'xcode-27' || '["self-hosted", "macOS", "ARM64"]' }}
     # Only the secrets the shared workflow uses, named one by one, not secrets: inherit.
     secrets:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
