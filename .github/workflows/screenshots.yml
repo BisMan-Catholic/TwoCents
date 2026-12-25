@@ -1,6 +1,6 @@
 name: Screenshots
 
-# iPhone, iPad, iPhone Duo, iMessage, custom product page, and Mac screenshots.
+# iPhone, iPad, iPhone Duo, iMessage, custom product page, Apple Watch and Mac screenshots.
 # iOS shots come from TwoCentsUITests/ScreenshotTests; Mac shots from
 # MacUITests/MacScreenshotTests (MacScreenshots scheme). Runs after each
 # TestFlight upload, by hand from the Actions tab, and on a release branch
@@ -63,6 +63,9 @@ jobs:
       # iPhone Duo shots go to fastlane/screenshots-duo, and "cpp-" shots to
       # fastlane/custom-product-pages for the Custom Product Pages workflow.
       devices: "medium large ipad duo"
+      # The Watch app shows the screenshot budget when launched with -screenshots.
+      watch-scheme: TwoCentsWatch
+      watch-pages: "01-Budget -screenshots"
       mac-scheme: MacScreenshots
       # Ad hoc signed, the Mac app can only launch without push, associated domains or the App Group.
       mac-build-settings: MAC_APP_ENTITLEMENTS=Mac/Screenshots.entitlements

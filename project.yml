@@ -47,6 +47,13 @@ schemes:
       config: Debug
     archive:
       config: Release
+  # Builds the Apple Watch app on its own, for the Screenshots workflow's Watch shots.
+  TwoCentsWatch:
+    build:
+      targets:
+        TwoCentsWatch: all
+    run:
+      config: Debug
   # Mac App Store screenshots (run by the Screenshots workflow). Kept out of the
   # main Mac scheme so normal builds don't need the screenshot-only entitlements.
   MacScreenshots:

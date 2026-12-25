@@ -6,6 +6,12 @@ struct TwoCentsWatchApp: App {
     init() {
         AppConfig.processAuthor = "watch"
         _ = PersistenceController.shared
+        // App Store screenshots: the Screenshots workflow launches the Watch app with
+        // -screenshots, which fills the in-memory store with the same made-up budget
+        // the iPhone screenshots use.
+        if ScreenshotMode.isActive {
+            MainActor.assumeIsolated { ScreenshotMode.seed() }
+        }
     }
 
     var body: some Scene {
