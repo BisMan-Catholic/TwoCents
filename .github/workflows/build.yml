@@ -11,6 +11,11 @@ on:
     # Wednesdays, to catch new Xcode and SDK releases on the runner.
     - cron: "17 9 * * 3"
   workflow_dispatch:
+    inputs:
+      github-mac:
+        description: Use GitHub's Mac (paid minutes) instead of the organization's Macs
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,6 +34,8 @@ jobs:
     if: fromJSON(needs.changes.outputs.areas).apple
     uses: BisMan-Catholic/.github/.github/workflows/app-build.yml@main
     with:
+      # The Run workflow checkbox above: skip the organization's Macs for this run.
+      use-fallback-runner: ${{ inputs.github-mac == true }}
       # The iPhone app (with the Apple Watch app, widgets and iMessage app inside) and the Mac app.
       targets: |
         TwoCents iOS
