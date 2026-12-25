@@ -51,7 +51,11 @@ class MainActivity : ComponentActivity() {
         handleCallback(intent)
     }
 
-    /** Apple's sign-in page redirects to cloudkit-<container>://…?ckWebAuthToken=… */
+    /**
+     * Apple's sign-in page redirects to cloudkit-<container>://…?ckWebAuthToken=…
+     * Any app or page can open that link, so [AppViewModel.completeSignIn] only accepts it
+     * within 15 minutes of this app opening Apple's page, and only once per sign-in.
+     */
     private fun handleCallback(intent: Intent?) {
         val data = intent?.data ?: return
         if (intent.action != Intent.ACTION_VIEW) return

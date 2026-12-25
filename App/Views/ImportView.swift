@@ -21,7 +21,7 @@ final class ImportCoordinator: ObservableObject {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            let data = try Data(contentsOf: url)
+            let data = try ImportFile.data(at: url)
             let result: ImportParseResult
             if url.pathExtension.lowercased() == "pdf" || data.starts(with: Array("%PDF".utf8)) {
                 result = try StatementPDF.parse(data)

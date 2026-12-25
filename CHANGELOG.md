@@ -59,6 +59,12 @@ All notable changes to Two Cents are documented here.
 - On the Mac, features you turn on appear in the sidebar, and Settings adds Merchants, Features and Reset tabs.
 - Expense messages also show what's left of the whole month's budget, not just the category, and the progress bars in message bubbles draw correctly.
 
+### Security
+- In a group chat, expense and "Can we buy this?" bubbles show the purchase but leave out what's left in the category and the whole budget, since everyone in the chat sees them. The iMessage app says so when you log in a group chat. Chats with just your spouse are unchanged, and a summary you share still shows the totals.
+- Lock Screen widgets hide their amounts while the iPhone is locked and show them once it's unlocked.
+- Importing a file larger than 25 MB stops with a message instead of reading it all into memory.
+- The Android test build that each Build run keeps no longer contains the iCloud API tokens, since anyone can download it from the public repository.
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

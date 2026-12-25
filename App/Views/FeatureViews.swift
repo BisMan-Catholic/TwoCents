@@ -935,7 +935,13 @@ struct SpreadsheetSetupView: View {
             guard case .success(let url) = result else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
+            let text: String
+            do {
+                text = try ImportFile.text(at: url)
+            } catch {
+                errorMessage = error.localizedDescription
+                return
+            }
             rows = Self.parse(text)
             if rows.isEmpty { errorMessage = "Couldn't find any lines with a name and an amount." }
         }

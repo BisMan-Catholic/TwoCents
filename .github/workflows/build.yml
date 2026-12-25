@@ -57,9 +57,7 @@ jobs:
     uses: BisMan-Catholic/.github/.github/workflows/android-build.yml@main
     with:
       working-directory: Android
-    # The CloudKit API tokens, compiled into the app, so the debug APK this run keeps can
-    # sign in to iCloud. They never go in git; pull requests from forks build without them.
-    secrets:
-      GRADLE_PROPERTIES: |
-        CLOUDKIT_API_TOKEN_DEV=${{ secrets.CLOUDKIT_API_TOKEN_DEV }}
-        CLOUDKIT_API_TOKEN=${{ secrets.CLOUDKIT_API_TOKEN }}
+    # No CloudKit API tokens: the repository is public, so anyone signed in to GitHub can
+    # download the debug APK this run keeps, and a token compiled into it would go with it.
+    # That APK opens to the "no iCloud API token" screen; sign-in is tried with a local
+    # build or a Google Play internal testing build (see Android/README.md).

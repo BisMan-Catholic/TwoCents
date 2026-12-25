@@ -86,17 +86,23 @@ struct CategoryWidgetView: View {
                     Text(Money.format(row.remainingCents, showCents: false)).minimumScaleFactor(0.5)
                 }
                 .gaugeStyle(.accessoryCircularCapacity)
+                // Lock Screen amounts stay hidden until the phone is unlocked.
+                .privacySensitive()
             case .accessoryRectangular:
                 VStack(alignment: .leading) {
                     Text("\(row.emoji) \(row.name)").font(.caption).lineLimit(1)
-                    Text(row.isOver ? "\(Money.format(-row.remainingCents, showCents: false)) over"
-                                    : "\(Money.format(row.remainingCents, showCents: false)) left")
-                        .font(.headline)
-                        .widgetAccentable()
-                    ProgressView(value: row.progress)
+                    Group {
+                        Text(row.isOver ? "\(Money.format(-row.remainingCents, showCents: false)) over"
+                                        : "\(Money.format(row.remainingCents, showCents: false)) left")
+                            .font(.headline)
+                            .widgetAccentable()
+                        ProgressView(value: row.progress)
+                    }
+                    .privacySensitive()
                 }
             case .accessoryInline:
                 Text("\(row.emoji) \(Money.format(row.remainingCents, showCents: false)) left")
+                    .privacySensitive()
             #endif
             default:
                 VStack(alignment: .leading, spacing: 6) {

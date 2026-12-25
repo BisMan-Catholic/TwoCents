@@ -172,6 +172,10 @@ private struct QuickAddView: View {
                     }
                 }
 
+                if model.isGroupChat {
+                    Text("Everyone in this chat sees the bubble, so it leaves out what's left in your budget.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 if let error { Text(error).font(.footnote).foregroundStyle(.red) }
             }
             .padding()

@@ -67,8 +67,11 @@ For each environment:
    twocents.cloudkitApiTokenDev=YOUR_DEVELOPMENT_TOKEN
    ```
 
-   For CI, add the repository secrets in the table. The Build workflow passes them to
-   the shared Android build, so the debug APK it keeps can sign in.
+   For CI, add `CLOUDKIT_API_TOKEN` as a repository secret: **Google Play** compiles it
+   into the release bundle. **Build** compiles in no token, because anyone can download
+   the debug APK it keeps from this public repository; that APK opens to the "no iCloud
+   API token" screen. To try sign-in, build on your computer with the tokens in
+   `local.properties`, or install the Google Play internal testing build.
 
 To try the real budget without a release key, build `prodDebug`
 (`./gradlew :app:assembleProdDebug`), a debug build that uses Production and its token.

@@ -85,7 +85,15 @@ enum SnapshotStore {
     static func write(_ summary: MonthSummary) {
         do {
             let data = try JSONEncoder().encode(summary)
+            // Readable once the phone has been unlocked after a restart, and not before.
+            // Lock Screen widgets redraw while the phone is locked, so a stronger class
+            // (readable only while unlocked) would leave them blank; their amounts are
+            // marked privacy-sensitive instead, so they stay hidden until it's unlocked.
+            #if os(iOS) || os(watchOS)
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
             try data.write(to: url, options: .atomic)
+            #endif
             WidgetCenter.shared.reloadAllTimelines()
         } catch {
             print("SnapshotStore write failed: \(error)")

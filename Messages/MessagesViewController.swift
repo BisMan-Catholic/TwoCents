@@ -118,6 +118,17 @@ struct BubblePayload: Equatable {
 
     init(kind: Kind) { self.kind = kind }
 
+    /// The same bubble without what's left in the category or the whole budget, for a
+    /// group chat, where everyone in it would see those amounts.
+    func withoutBudgetTotals() -> BubblePayload {
+        var copy = self
+        copy.remainingCents = 0
+        copy.limitCents = 0
+        copy.overallRemainingCents = nil
+        copy.overallLimitCents = nil
+        return copy
+    }
+
     init?(message: MSMessage) {
         guard let url = message.url,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -158,6 +169,9 @@ final class MessagesModel: ObservableObject {
     @Published var summary: MonthSummary?
     /// The month of a month-end review bubble someone tapped.
     @Published var reviewMonth: Date?
+    /// The conversation has more than one other person in it, so expense and "Can we buy
+    /// this?" bubbles leave out the budget totals.
+    @Published var isGroupChat = false
 
     func reload() {
         household = BudgetStore.currentHousehold()
@@ -168,6 +182,7 @@ final class MessagesModel: ObservableObject {
         selected = message.flatMap(BubblePayload.init(message:))
         reviewMonth = MonthReview.month(from: message?.url)
         selectedIsFromMe = message.map { $0.senderParticipantIdentifier == conversation.localParticipantIdentifier } ?? false
+        isGroupChat = conversation.remoteParticipantIdentifiers.count > 1
     }
 
     func expand() { reviewMonth = nil; controller?.requestPresentationStyle(.expanded) }
@@ -273,8 +288,13 @@ final class MessagesModel: ObservableObject {
         insert(payload)
     }
 
-    private func insert(_ payload: BubblePayload, session: MSSession? = nil, sendNow: Bool = false) {
+    private func insert(_ original: BubblePayload, session: MSSession? = nil, sendNow: Bool = false) {
         guard let conversation = controller?.activeConversation else { return }
+        // In a group chat, an expense or a question shows its own amount but not what's left
+        // in the budget, which everyone in the chat would see. A summary they chose to
+        // share is all totals, so it goes as it is.
+        let showsTotals = conversation.remoteParticipantIdentifiers.count <= 1 || original.kind == .summary
+        let payload = showsTotals ? original : original.withoutBudgetTotals()
 
         let layout = MSMessageTemplateLayout()
         let renderer = ImageRenderer(content: BubbleCard(payload: payload, summary: summary))
@@ -285,9 +305,11 @@ final class MessagesModel: ObservableObject {
         case .expense:
             layout.caption = "\(payload.emoji) \(Money.format(payload.amountCents)) · \(payload.categoryName)"
             layout.subcaption = [payload.merchant, payload.spender.nilIfEmpty].compactMap { $0 }.joined(separator: " · ")
-            layout.trailingSubcaption = payload.remainingCents >= 0
-                ? "\(Money.format(payload.remainingCents, showCents: false)) left"
-                : "\(Money.format(-payload.remainingCents, showCents: false)) over"
+            if showsTotals {
+                layout.trailingSubcaption = payload.remainingCents >= 0
+                    ? "\(Money.format(payload.remainingCents, showCents: false)) left"
+                    : "\(Money.format(-payload.remainingCents, showCents: false)) over"
+            }
             if let overall = payload.overallRemainingCents {
                 layout.trailingCaption = overall >= 0
                     ? "\(Money.format(overall, showCents: false)) left overall"
@@ -302,9 +324,11 @@ final class MessagesModel: ObservableObject {
                 .compactMap { $0 }.joined(separator: " · ")
             switch payload.checkStatus {
             case .pending:
-                layout.trailingSubcaption = payload.remainingCents >= 0
-                    ? "\(Money.format(payload.remainingCents, showCents: false)) left"
-                    : "\(Money.format(-payload.remainingCents, showCents: false)) over"
+                if showsTotals {
+                    layout.trailingSubcaption = payload.remainingCents >= 0
+                        ? "\(Money.format(payload.remainingCents, showCents: false)) left"
+                        : "\(Money.format(-payload.remainingCents, showCents: false)) over"
+                }
             case .yes, .notNow:
                 layout.trailingCaption = [payload.checkStatus.label, payload.answeredBy.map { "from \($0)" }]
                     .compactMap { $0 }.joined(separator: " ")

@@ -46,17 +46,23 @@ struct BudgetWidgetView: View {
                         .minimumScaleFactor(0.5)
                 }
                 .gaugeStyle(.accessoryCircularCapacity)
+                // Lock Screen amounts stay hidden until the phone is unlocked.
+                .privacySensitive()
             case .accessoryRectangular:
                 VStack(alignment: .leading) {
                     Text("Two Cents").font(.caption2).foregroundStyle(.secondary)
-                    Text("\(Money.format(summary.totalRemainingCents, showCents: false)) left")
-                        .font(.headline)
-                        .widgetAccentable()
-                    ProgressView(value: summary.progress)
+                    Group {
+                        Text("\(Money.format(summary.totalRemainingCents, showCents: false)) left")
+                            .font(.headline)
+                            .widgetAccentable()
+                        ProgressView(value: summary.progress)
+                    }
+                    .privacySensitive()
                 }
             case .accessoryInline:
                 Label("\(Money.format(summary.totalRemainingCents, showCents: false)) left this month",
                       systemImage: "dollarsign.circle")
+                    .privacySensitive()
             #endif
             case .systemMedium, .systemLarge:
                 MediumView(summary: summary, rows: family == .systemLarge ? 8 : 3)

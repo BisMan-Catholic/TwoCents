@@ -138,6 +138,7 @@ enum ImportError: LocalizedError {
     case missingColumns([String])
     case noTransactionsInPDF
     case scannedPDF
+    case tooLarge
 
     var errorDescription: String? {
         switch self {
@@ -149,7 +150,30 @@ enum ImportError: LocalizedError {
             "Couldn't find any transactions in this PDF. Two Cents reads statements and transaction histories that list a date, a description and an amount for each transaction."
         case .scannedPDF:
             "This PDF is a scanned image, so its text can't be read. Download the statement from your bank's website as a PDF or CSV instead."
+        case .tooLarge:
+            "This file is too large to import. Export a shorter date range from your bank and try again."
         }
+    }
+}
+
+/// Reads a file picked for import, refusing one too large to be a statement or a
+/// spreadsheet, so a huge file can't use up the app's memory.
+enum ImportFile {
+    /// Far more than a year of transactions as CSV, or a long PDF statement.
+    static let maxBytes = 25 * 1024 * 1024
+
+    static func data(at url: URL) throws -> Data {
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > maxBytes {
+            throw ImportError.tooLarge
+        }
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard data.count <= maxBytes else { throw ImportError.tooLarge }
+        return data
+    }
+
+    static func text(at url: URL) throws -> String {
+        let data = try data(at: url)
+        return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
     }
 }
 
