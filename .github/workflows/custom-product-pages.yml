@@ -8,6 +8,10 @@ name: Custom Product Pages
 on:
   workflow_dispatch:
     inputs:
+      self-hosted:
+        description: Use the organization's own runners (unchecked uses GitHub's)
+        type: boolean
+        default: false
       screenshots_run_id:
         description: ID of a Screenshots workflow run (the number in its URL)
         required: true
@@ -23,7 +27,7 @@ permissions:
 
 jobs:
   pages:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.self-hosted && fromJSON('["self-hosted", "Linux", "X64"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
