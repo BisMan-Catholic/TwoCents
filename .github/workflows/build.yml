@@ -12,8 +12,8 @@ on:
     - cron: "17 9 * * 3"
   workflow_dispatch:
     inputs:
-      github-mac:
-        description: Use GitHub's Mac (paid minutes) instead of the organization's Macs
+      self-hosted:
+        description: Use the organization's own runners (unchecked uses GitHub's)
         type: boolean
         default: false
 
@@ -24,6 +24,7 @@ jobs:
   changes:
     uses: BisMan-Catholic/.github/.github/workflows/changes.yml@main
     with:
+      self-hosted: ${{ inputs.self-hosted == true }}
       areas: |
         apple: ** !Android/**
         android: Android/** .github/workflows/build.yml
@@ -34,8 +35,7 @@ jobs:
     if: fromJSON(needs.changes.outputs.areas).apple
     uses: BisMan-Catholic/.github/.github/workflows/app-build.yml@main
     with:
-      # The Run workflow checkbox above: skip the organization's Macs for this run.
-      use-fallback-runner: ${{ inputs.github-mac == true }}
+      self-hosted: ${{ inputs.self-hosted == true }}
       # The iPhone app (with the Apple Watch app, widgets and iMessage app inside) and the Mac app.
       targets: |
         TwoCents iOS
@@ -56,6 +56,7 @@ jobs:
     if: fromJSON(needs.changes.outputs.areas).android
     uses: BisMan-Catholic/.github/.github/workflows/android-build.yml@main
     with:
+      self-hosted: ${{ inputs.self-hosted == true }}
       working-directory: Android
     # No CloudKit API tokens: the repository is public, so anyone signed in to GitHub can
     # download the debug APK this run keeps, and a token compiled into it would go with it.

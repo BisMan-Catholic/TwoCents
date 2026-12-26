@@ -8,6 +8,10 @@ name: Screenshots
 on:
   workflow_call:
     inputs:
+      self-hosted:
+        description: Use the organization's own runners (unchecked uses GitHub's)
+        type: boolean
+        default: false
       version:
         type: string
         default: ""
@@ -33,6 +37,10 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      self-hosted:
+        description: Use the organization's own runners (unchecked uses GitHub's)
+        type: boolean
+        default: false
       version:
         description: App Store version to update (blank = MARKETING_VERSION in project.yml)
         required: false
@@ -54,10 +62,6 @@ on:
         description: Only the Apple Watch (skips the iPhone, iPad and iMessage screenshots)
         type: boolean
         default: false
-      github-mac:
-        description: Use GitHub's Mac (paid minutes) instead of the organization's Macs
-        type: boolean
-        default: false
   push:
     branches: ["release/**"]
 
@@ -73,6 +77,7 @@ jobs:
       || contains(github.event.head_commit.message, '[screenshots]')
     uses: BisMan-Catholic/.github/.github/workflows/app-screenshots.yml@main
     with:
+      self-hosted: ${{ inputs.self-hosted == true }}
       version: ${{ inputs.version }}
       only: ${{ inputs.only }}
       mode: ${{ inputs.mode || 'capture' }}
@@ -91,8 +96,6 @@ jobs:
       # fastlane deliver doesn't know the iMessage sizes, so this replaces the
       # iMessage app's screenshot sets itself, after deliver's upload.
       imessage-screenshots: true
-      # The Run workflow checkbox "Use GitHub's Mac": skip the organization's Macs for this run.
-      runner: ${{ inputs.github-mac == true && 'xcode-27' || '["self-hosted", "macOS", "ARM64"]' }}
     # Only the secrets the shared workflow uses, named one by one, not secrets: inherit.
     secrets:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
