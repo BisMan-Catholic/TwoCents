@@ -53,8 +53,6 @@ Export transactions from Wallet (Apple Card → Card Balance → Export Transact
 
 Banks without a CSV export? Share or drop a **PDF statement** instead: Two Cents reads the transactions out of it on your device.
 
-With FinanceKit, Two Cents can also read Apple Card, Apple Cash and Savings purchases straight from Wallet, with no file to export (once Apple enables it for the app).
-
 ### 🎯 Savings goals and income
 Save up for Christmas, a vacation or car repairs, a little each month, and watch the progress bar fill. Log paychecks to see how much income is still **left to assign** after your categories and goals.
 

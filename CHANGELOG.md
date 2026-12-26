@@ -53,7 +53,6 @@ All notable changes to Two Cents are documented here.
 - **About** page in Settings: the version and build, help, what's new, report a problem (with the version filled in), rate the app, tell a friend, and the privacy policy. On the Mac it's the About tab in Settings, and Two Cents → About Two Cents opens the same page.
 - **Tab Order**: put the tabs in the order you want in Settings → Tab Order on iPhone and iPad. On the Mac, drag the sections in the sidebar (right-click one, or Settings → General, to reset the order). Each device keeps its own order.
 - Links like `twocents://tab/reports` open a specific tab (used by the App Store's custom product pages).
-- **Apple Card import with FinanceKit** (when Apple enables it for Two Cents): read Apple Card, Apple Cash and Savings purchases straight from Wallet, with no CSV to export, and review them before they're added.
 
 ### Changed
 - On the Mac, features you turn on appear in the sidebar, and Settings adds Merchants, Features and Reset tabs.
